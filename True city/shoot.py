@@ -16,6 +16,8 @@ out, *numbers = [a for a in args if '=' not in a]
 s, r = bpy.context.scene, bpy.context.scene.render
 prefs = bpy.context.preferences.addons['cycles'].preferences
 for kind in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI', 'METAL'):            # the first kind of graphics card there is
+    if opts.get('device', '').upper() == 'CPU':
+        break
     try:
         prefs.compute_device_type = kind
     except TypeError:
@@ -26,6 +28,14 @@ for kind in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI', 'METAL'):            # the first 
             d.use = d.type == kind
         break
 wide = int(opts.get('size', 1920))
+if opts.get('device', '').upper() == 'CPU':
+    s.cycles.device = 'CPU'
+    r.compositor_device = 'CPU'
+if opts.get('preview') == '1':
+    r.use_compositing = False
+    for ob in s.objects:
+        if 'haze' in ob.name.casefold():
+            ob.hide_render = True
 s.cycles.samples = int(opts.get('samples', s.cycles.samples))
 if 'layer' in opts:
     for v in s.view_layers:

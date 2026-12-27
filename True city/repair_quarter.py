@@ -1,16 +1,27 @@
-"""Prevent live bevel spikes on the joiners' workshop compound."""
+"""Remove bevel modifiers whose evaluated vertices escape the site."""
 import bpy
+import math
 
 
-def trim_joiners(scene):
-    target = next(obj for obj in scene.objects if obj.name == 'QM6 Quarter Joiners and turners walls')
+def repair_bevel_spikes(scene):
     removed = 0
-    for modifier in list(target.modifiers):
-        if modifier.type == 'BEVEL':
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    repaired = []
+    for target in scene.objects:
+        bevels = [modifier for modifier in target.modifiers if modifier.type == 'BEVEL']
+        if not bevels:
+            continue
+        corners = target.evaluated_get(graph).bound_box
+        if all(math.isfinite(value) and abs(value) < 10000 for corner in corners for value in corner):
+            continue
+        for modifier in bevels:
             target.modifiers.remove(modifier)
             removed += 1
+        repaired.append(target)
+        print(f'Removed unstable bevel from {target.name}', flush=True)
     bpy.context.view_layer.update()
-    evaluated = target.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    assert all(max(abs(value) for value in corner) < 40 for corner in evaluated.bound_box)
-    print('Joiners workshop: evaluated bounds restored to the drawn footprint', flush=True)
+    graph = bpy.context.evaluated_depsgraph_get()
+    for target in repaired:
+        assert all(abs(value) < 10000 for corner in target.evaluated_get(graph).bound_box for value in corner)
     return removed
