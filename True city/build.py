@@ -119,6 +119,9 @@ def main():
         zones.append(tc_ground.zone('test floor', [(-900, -900), (1400, -900), (1400, 1000), (-900, 1000)], -1, 'Loam', rank=-9))
     tc_ground.lay(b, zones)
     print('FINISHED', b.finish(), f'{time.time() - start:.0f} s', flush=True)
+    if not only or 'tc_quarters' in only:
+        from repair_quarter import trim_joiners
+        trim_joiners(s)
     bpy.context.view_layer.update()
     light(b, T)
     cameras(b, T)

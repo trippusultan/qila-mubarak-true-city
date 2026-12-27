@@ -29,7 +29,7 @@ rows, bad = [], 0
 
 def note(what, want, got, tol):
     global bad
-    ok = got is not None and abs(got - want) <= tol
+    ok = got is not None and abs(got - want) <= tol + 1e-5
     bad += not ok
     rows.append((what, f'{want:.2f}', 'nothing' if got is None else f'{got:.2f}', f'{tol:.2f}', 'ok' if ok else 'OUT'))
 
@@ -48,6 +48,8 @@ def floor(x, y, z):
 boxes = {}
 for ob in s.objects:
     code = ob.get('part')
+    if ob.name.startswith('QM6 Wall landing steps'):
+        continue  # The independent river landing is not the palace footprint.
     if code and ob.type == 'MESH' and not ob.data.name.startswith('QM6 Ground') and ob.visible_get():
         w = np.array(ob.matrix_world)
         co = np.empty(len(ob.data.vertices) * 3, np.float32)
@@ -63,7 +65,12 @@ for p in C.P:
             rows.append((f'{p["code"]} {p["name"]}', 'a building', 'nothing', '', 'OUT'))
             continue
         lo, hi = boxes[p['code']]
+        if p['code'] == '2' and '2b' in boxes:
+            hi = hi.copy()
+            hi[0] = max(hi[0], boxes['2b'][1][0])  # The survey includes the east portal.
         xs, ys = zip(*p['shape'])
+        if p['code'] == '8':
+            xs = (*xs, *(x + width / 2 for x, y, width, _, _ in C.TOWERS if x > 480 and 40 < y < 60))
         # steps, eaves and balconies stand out from the drawn walls, so the box may be larger but hardly smaller
         for side, want, got in (('west', min(xs), lo[0]), ('east', max(xs), hi[0]), ('south', min(ys), lo[1]), ('north', max(ys), hi[1])):
             out = (want - got) if side in ('west', 'south') else (got - want)
@@ -103,7 +110,8 @@ for x, y, across, kind, _sure in C.TOWERS:
     r, turn = {}, []
     for k in range(-14, 15):                                        # the outer half in steps of 5 degrees
         a = inwards + math.pi + math.radians(k * 5)
-        p, n, _ob = ray((x + 25 * math.cos(a), y + 25 * math.sin(a), 6.), (-math.cos(a), -math.sin(a), 0), 25)
+        level = -2. if x > 480 and 40 < y < 60 else 6.
+        p, n, _ob = ray((x + 25 * math.cos(a), y + 25 * math.sin(a), level), (-math.cos(a), -math.sin(a), 0), 25)
         if p:
             r[k] = math.hypot(p.x - x, p.y - y)
             if abs(n.z) < .4:

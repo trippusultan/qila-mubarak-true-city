@@ -1,0 +1,140 @@
+﻿What,Plan,Model,Tolerance,Result
+"1 Lahori Gate, west side",-9.60,-12.64,-0.9 to +4.5,ok
+"1 Lahori Gate, east side",16.80,17.79,-0.9 to +4.5,ok
+"1 Lahori Gate, south side",-24.70,-25.69,-0.9 to +4.5,ok
+"1 Lahori Gate, north side",24.70,25.69,-0.9 to +4.5,ok
+"2 Covered bazaar (Chhatta Chowk), west side",16.80,16.80,-0.9 to +4.5,ok
+"2 Covered bazaar (Chhatta Chowk), east side",109.60,110.10,-0.9 to +4.5,ok
+"2 Covered bazaar (Chhatta Chowk), south side",-12.80,-14.41,-0.9 to +4.5,ok
+"2 Covered bazaar (Chhatta Chowk), north side",12.80,14.41,-0.9 to +4.5,ok
+"2b East portal of the bazaar, west side",100.30,100.22,-0.9 to +4.5,ok
+"2b East portal of the bazaar, east side",109.60,110.10,-0.9 to +4.5,ok
+"2b East portal of the bazaar, south side",-15.60,-16.30,-0.9 to +4.5,ok
+"2b East portal of the bazaar, north side",15.60,16.30,-0.9 to +4.5,ok
+"4 Drum house (Naubat Khana), west side",216.30,213.80,-0.9 to +4.5,ok
+"4 Drum house (Naubat Khana), east side",237.70,238.80,-0.9 to +4.5,ok
+"4 Drum house (Naubat Khana), south side",-15.10,-16.38,-0.9 to +4.5,ok
+"4 Drum house (Naubat Khana), north side",15.10,16.38,-0.9 to +4.5,ok
+"6 Hall of public audience (Diwan-i-Am), west side",340.60,336.84,-0.9 to +4.5,ok
+"6 Hall of public audience (Diwan-i-Am), east side",359.00,360.46,-0.9 to +4.5,ok
+"6 Hall of public audience (Diwan-i-Am), south side",-27.20,-31.32,-0.9 to +4.5,ok
+"6 Hall of public audience (Diwan-i-Am), north side",27.20,31.32,-0.9 to +4.5,ok
+"6a Rooms behind the throne, west side",359.00,359.00,-0.9 to +4.5,ok
+"6a Rooms behind the throne, east side",370.00,372.83,-0.9 to +4.5,ok
+"6a Rooms behind the throne, south side",-11.00,-12.00,-0.9 to +4.5,ok
+"6a Rooms behind the throne, north side",11.00,12.00,-0.9 to +4.5,ok
+"7 Rang Mahal (Imtiyaz Mahal), west side",463.40,461.18,-0.9 to +4.5,ok
+"7 Rang Mahal (Imtiyaz Mahal), east side",484.50,484.64,-0.9 to +4.5,ok
+"7 Rang Mahal (Imtiyaz Mahal), south side",-23.80,-24.54,-0.9 to +4.5,ok
+"7 Rang Mahal (Imtiyaz Mahal), north side",23.80,24.54,-0.9 to +4.5,ok
+"8 Khas Mahal and Musamman Burj, west side",462.50,460.42,-0.9 to +4.5,ok
+"8 Khas Mahal and Musamman Burj, east side",490.45,491.20,-0.9 to +4.5,ok
+"8 Khas Mahal and Musamman Burj, south side",41.30,40.47,-0.9 to +4.5,ok
+"8 Khas Mahal and Musamman Burj, north side",59.30,59.55,-0.9 to +4.5,ok
+"9 Hall of private audience (Diwan-i-Khas), west side",463.50,459.46,-0.9 to +4.5,ok
+"9 Hall of private audience (Diwan-i-Khas), east side",484.70,485.65,-0.9 to +4.5,ok
+"9 Hall of private audience (Diwan-i-Khas), south side",73.70,72.35,-0.9 to +4.5,ok
+"9 Hall of private audience (Diwan-i-Khas), north side",101.30,102.65,-0.9 to +4.5,ok
+"10 Hammam, west side",444.90,442.93,-0.9 to +4.5,ok
+"10 Hammam, east side",484.60,484.76,-0.9 to +4.5,ok
+"10 Hammam, south side",114.10,113.26,-0.9 to +4.5,ok
+"10 Hammam, north side",134.70,134.86,-0.9 to +4.5,ok
+"11 Moti Masjid, west side",416.90,416.87,-0.9 to +4.5,ok
+"11 Moti Masjid, east side",437.70,440.81,-0.9 to +4.5,ok
+"11 Moti Masjid, south side",119.40,119.33,-0.9 to +4.5,ok
+"11 Moti Masjid, north side",134.60,134.67,-0.9 to +4.5,ok
+"12 Jahanara's palace (Mumtaz Mahal), west side",459.60,460.04,-0.9 to +4.5,ok
+"12 Jahanara's palace (Mumtaz Mahal), east side",484.50,485.52,-0.9 to +4.5,ok
+"12 Jahanara's palace (Mumtaz Mahal), south side",-141.00,-140.19,-0.9 to +4.5,ok
+"12 Jahanara's palace (Mumtaz Mahal), north side",-114.30,-115.11,-0.9 to +4.5,ok
+"15c North pavilion, west side",365.55,364.62,-0.9 to +4.5,ok
+"15c North pavilion, east side",380.05,380.98,-0.9 to +4.5,ok
+"15c North pavilion, south side",306.25,304.05,-0.9 to +4.5,ok
+"15c North pavilion, north side",317.15,318.08,-0.9 to +4.5,ok
+"15d South pavilion, west side",365.45,364.52,-0.9 to +4.5,ok
+"15d South pavilion, east side",379.95,380.88,-0.9 to +4.5,ok
+"15d South pavilion, south side",133.55,132.62,-0.9 to +4.5,ok
+"15d South pavilion, north side",144.45,146.65,-0.9 to +4.5,ok
+"16a Red pavilion later called Moti Mahal, west side",465.12,463.79,-0.9 to +4.5,ok
+"16a Red pavilion later called Moti Mahal, east side",482.98,483.96,-0.9 to +4.5,ok
+"16a Red pavilion later called Moti Mahal, south side",213.22,212.24,-0.9 to +4.5,ok
+"16a Red pavilion later called Moti Mahal, north side",237.58,238.56,-0.9 to +4.5,ok
+"16c Shah Burj pavilion, west side",463.60,462.62,-0.9 to +4.5,ok
+"16c Shah Burj pavilion, east side",484.60,485.58,-0.9 to +4.5,ok
+"16c Shah Burj pavilion, south side",306.40,305.29,-0.9 to +4.5,ok
+"16c Shah Burj pavilion, north side",317.40,318.38,-0.9 to +4.5,ok
+"17b Red pavilion (Lal Mahal), west side",228.40,227.42,-0.9 to +4.5,ok
+"17b Red pavilion (Lal Mahal), east side",241.40,242.38,-0.9 to +4.5,ok
+"17b Red pavilion (Lal Mahal), south side",221.34,220.36,-0.9 to +4.5,ok
+"17b Red pavilion (Lal Mahal), north side",229.46,230.44,-0.9 to +4.5,ok
+"23 Delhi Gate, west side",139.70,139.71,-0.9 to +4.5,ok
+"23 Delhi Gate, east side",189.20,191.19,-0.9 to +4.5,ok
+"23 Delhi Gate, south side",-411.00,-411.35,-0.9 to +4.5,ok
+"23 Delhi Gate, north side",-388.00,-387.26,-0.9 to +4.5,ok
+"Roadway in the Lahori Gate, level",0.00,0.04,0.35,ok
+"Street of the bazaar, level",0.20,0.21,0.12,ok
+"Great square, level",-1.00,-1.00,0.15,ok
+"Tank bed or water in the square, level",-1.50,-1.35,1.00,ok
+"Court of public audience, level",-0.20,-0.20,0.15,ok
+"Railed platform, level",0.30,0.30,0.25,ok
+"Hall of public audience, level",1.29,1.29,0.12,ok
+"Garden of the Rang Mahal, level",-1.05,-1.30,0.25,ok
+"Rang Mahal, level",0.20,0.22,0.12,ok
+"Khas Mahal, level",0.26,0.20,0.25,ok
+"Diwan-i-Khas, level",0.27,0.28,0.12,ok
+"Hammam, level",0.20,0.31,0.35,ok
+"Moti Masjid, level",0.00,0.20,0.35,ok
+"Garden beds of the Hayat Bakhsh, level",-1.36,-1.36,0.45,ok
+"River terrace, level",0.20,0.20,0.25,ok
+"South street, level",-1.00,-1.00,0.15,ok
+"North street, level",-1.00,-1.00,0.15,ok
+"Ditch, water or bed, level",-7.60,-7.05,0.80,ok
+"River, level",-9.60,-9.60,0.50,ok
+"Town, level",0.00,0.00,0.80,ok
+"Wall, west face at (-60, 170)",-3.40,-3.41,1.30,ok
+"Wall, west face at (-60, -170)",-3.40,-3.41,1.30,ok
+"Wall, south face at (300, -470)",-405.20,-405.21,1.30,ok
+"Wall, south face at (380, -470)",-405.20,-405.21,1.30,ok
+"Wall, river face at (560, -170)",484.60,484.90,1.30,ok
+"Wall, river face at (560, 180)",484.60,484.90,1.30,ok
+"Tips of the merlons, west",18.80,18.78,0.50,ok
+"Wall-walk, west",15.40,15.40,0.40,ok
+"Tips of the merlons, west",18.80,18.78,0.50,ok
+"Wall-walk, west",15.40,15.40,0.40,ok
+"Tips of the merlons, south",18.80,18.78,0.50,ok
+"Wall-walk, south",15.40,15.40,0.40,ok
+"Tower at -2, -324: metres across",9.60,9.76,1.60,ok
+"Tower at -2, -324: shape",octagon,octagon (face 8 degrees off),,ok
+"Tower at 78, -404: metres across",9.80,9.93,1.60,ok
+"Tower at 78, -404: shape",octagon,octagon (face 7 degrees off),,ok
+"Tower at 250, -405: metres across",8.50,8.52,1.60,ok
+"Tower at 250, -405: shape",round,round (face 1 degrees off),,ok
+"Tower at 331, -405: metres across",8.50,8.52,1.60,ok
+"Tower at 331, -405: shape",round,round (face 0 degrees off),,ok
+"Tower at 404, -404: metres across",9.80,9.93,1.60,ok
+"Tower at 404, -404: shape",octagon,octagon (face 7 degrees off),,ok
+"Tower at 483, -324: metres across",13.00,13.19,1.60,ok
+"Tower at 483, -324: shape",octagon,octagon (face 7 degrees off),,ok
+"Tower at 486, 50: metres across",8.70,8.80,1.60,ok
+"Tower at 486, 50: shape",octagon,octagon (face 9 degrees off),,ok
+"Tower at 483, 324: metres across",13.00,13.19,1.60,ok
+"Tower at 483, 324: shape",octagon,octagon (face 7 degrees off),,ok
+"Tower at 403, 403: metres across",13.00,13.25,1.60,ok
+"Tower at 403, 403: shape",octagon,octagon (face 8 degrees off),,ok
+"Tower at 137, 550: metres across",10.00,10.19,1.60,ok
+"Tower at 137, 550: shape",octagon,octagon (face 9 degrees off),,ok
+"Tower at 108, 475: metres across",8.80,8.82,1.60,ok
+"Tower at 108, 475: shape",round,round (face 2 degrees off),,ok
+"Tower at 78, 404: metres across",9.60,9.79,1.60,ok
+"Tower at 78, 404: shape",octagon,octagon (face 8 degrees off),,ok
+"Tower at -2, 324: metres across",9.80,9.96,1.60,ok
+"Tower at -2, 324: shape",octagon,octagon (face 8 degrees off),,ok
+"Tower at -3, 221: metres across",8.70,8.72,1.60,ok
+"Tower at -3, 221: shape",round,round (face 2 degrees off),,ok
+"Tower at -3, 118: metres across",8.70,8.72,1.60,ok
+"Tower at -3, 118: shape",round,round (face 1 degrees off),,ok
+"Tower at -3, -118: metres across",8.70,8.72,1.60,ok
+"Tower at -3, -118: shape",round,round (face 1 degrees off),,ok
+"Tower at -3, -221: metres across",8.80,8.82,1.60,ok
+"Tower at -3, -221: shape",round,round (face 2 degrees off),,ok
+Human figures,0,0,0,ok
