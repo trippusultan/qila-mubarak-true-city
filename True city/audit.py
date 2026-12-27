@@ -29,7 +29,7 @@ rows, bad = [], 0
 
 def note(what, want, got, tol):
     global bad
-    ok = got is not None and abs(got - want) <= tol + 1e-5
+    ok = got is not None and abs(got - want) <= tol
     bad += not ok
     rows.append((what, f'{want:.2f}', 'nothing' if got is None else f'{got:.2f}', f'{tol:.2f}', 'ok' if ok else 'OUT'))
 
@@ -48,8 +48,6 @@ def floor(x, y, z):
 boxes = {}
 for ob in s.objects:
     code = ob.get('part')
-    if ob.name.startswith('QM6 Wall landing steps'):
-        continue  # The independent river landing is not the palace footprint.
     if code and ob.type == 'MESH' and not ob.data.name.startswith('QM6 Ground') and ob.visible_get():
         w = np.array(ob.matrix_world)
         co = np.empty(len(ob.data.vertices) * 3, np.float32)
@@ -67,9 +65,9 @@ for p in C.P:
         lo, hi = boxes[p['code']]
         if p['code'] == '2' and '2b' in boxes:
             hi = hi.copy()
-            hi[0] = max(hi[0], boxes['2b'][1][0])  # The survey includes the east portal.
+            hi[0] = max(hi[0], boxes['2b'][1][0])               # the outline of the bazaar in the survey includes its east portal
         xs, ys = zip(*p['shape'])
-        if p['code'] == '8':
+        if p['code'] == '8':                                        # so does that of the Khas Mahal its river tower
             xs = (*xs, *(x + width / 2 for x, y, width, _, _ in C.TOWERS if x > 480 and 40 < y < 60))
         # steps, eaves and balconies stand out from the drawn walls, so the box may be larger but hardly smaller
         for side, want, got in (('west', min(xs), lo[0]), ('east', max(xs), hi[0]), ('south', min(ys), lo[1]), ('north', max(ys), hi[1])):
@@ -82,7 +80,7 @@ LEVELS = [
     ('Roadway in the Lahori Gate', 0, (( -4, .6), (2, -.6)), 2.5, .35), ('Street of the bazaar', .2, ((30, 0), (80, 1), (92, -1)), 3., .12),
     ('Great square', -1., ((130, 40), (200, -50), (200, 50)), 4, .15), ('Tank bed or water in the square', -1.5, ((157, 5), (171, -6)), 3, 1.0),
     ('Court of public audience', -.2, ((260, 30), (290, -50), (300, 60)), 4, .15), ('Railed platform', .3, ((325, 20), (330, -25)), 4, .25),
-    ('Hall of public audience', 1.29, ((349, 0), (346, 14), (352, -14)), 4, .12), ('Garden of the Rang Mahal', -1.05, ((380, 30), (455, -30)), 4, .25),
+    ('Hall of public audience', 1.29, ((349, 0), (346, 14), (352, -14)), 4, .12), ('Walks of the Rang Mahal garden', -1.05, ((438.3, 10), (438.3, -10), (395.7, 12)), 4, .15),
     ('Rang Mahal', .20, ((470, 14), (474, -14)), 3, .12), ('Khas Mahal', .26, ((472, 46), (474.5, 52)), 2.2, .25), ('Diwan-i-Khas', .27, ((468, 95), (466, 87), (474, 87.5)), 3, .12),
     ('Hammam', .2, ((452, 120), (465, 126)), 2, .35), ('Moti Masjid', 0, ((431, 127),), 3, .35), ('Garden beds of the Hayat Bakhsh', -1.36, ((320, 180), (430, 280), (320, 280)), 3, .45),
     ('River terrace', .2, ((468, 180), (468, 275)), 4, .25), ('South street', -1., ((157, -150), (157, -300), (172, -220)), 4, .15), ('North street', -1., ((157, 150), (172, 250)), 4, .15),
@@ -93,7 +91,7 @@ for name, want, spots, up, tol in LEVELS:
     note(name + ', level', want, statistics.median(got) if got else None, tol)
 
 # ---- 3. the wall and its towers
-walls = [('west', (-60, 170), (1, 0)), ('west', (-60, -170), (1, 0)), ('south', (300, -470), (0, 1)), ('south', (380, -470), (0, 1)), ('river', (560, -170), (-1, 0)), ('river', (560, 180), (-1, 0))]
+walls = [('west', (-60, 170), (1, 0)), ('west', (-60, -170), (1, 0)), ('south', (300, -445), (0, 1)), ('south', (380, -445), (0, 1)), ('river', (560, -170), (-1, 0)), ('river', (560, 180), (-1, 0))]
 for name, at, way in walls:
     p = ray((*at, 5. if name != 'river' else -3.), (*way, 0))[0]
     want = {'west': -3.4, 'south': -405.2, 'river': 484.6}[name]
@@ -110,7 +108,7 @@ for x, y, across, kind, _sure in C.TOWERS:
     r, turn = {}, []
     for k in range(-14, 15):                                        # the outer half in steps of 5 degrees
         a = inwards + math.pi + math.radians(k * 5)
-        level = -2. if x > 480 and 40 < y < 60 else 6.
+        level = -2. if x > 480 and 40 < y < 60 else 6.              # the river tower is all windows higher up
         p, n, _ob = ray((x + 25 * math.cos(a), y + 25 * math.sin(a), level), (-math.cos(a), -math.sin(a), 0), 25)
         if p:
             r[k] = math.hypot(p.x - x, p.y - y)

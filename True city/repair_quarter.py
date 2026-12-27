@@ -1,27 +1,27 @@
-"""Remove bevel modifiers whose evaluated vertices escape the site."""
+"""repair_quarter.py : keeps the bevels of a few shapes from running away.
+
+Blender's rounded outer corners (arc and patch) shoot off to infinity where two bevelled edges are nearly parallel. Those shapes get
+plain outer corners instead, and keep their rounded edges.
+"""
 import bpy
-import math
+
+LIMIT = 10000.                                                      # metres; nothing in the scene comes near it
+
+
+def runaways(scene):
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    return [ob for ob in scene.objects if any(m.type == 'BEVEL' for m in ob.modifiers)
+            and not all(abs(v) < LIMIT for corner in ob.evaluated_get(graph).bound_box for v in corner)]     # not < also catches nan
 
 
 def repair_bevel_spikes(scene):
-    removed = 0
-    bpy.context.view_layer.update()
-    graph = bpy.context.evaluated_depsgraph_get()
-    repaired = []
-    for target in scene.objects:
-        bevels = [modifier for modifier in target.modifiers if modifier.type == 'BEVEL']
-        if not bevels:
-            continue
-        corners = target.evaluated_get(graph).bound_box
-        if all(math.isfinite(value) and abs(value) < 10000 for corner in corners for value in corner):
-            continue
-        for modifier in bevels:
-            target.modifiers.remove(modifier)
-            removed += 1
-        repaired.append(target)
-        print(f'Removed unstable bevel from {target.name}', flush=True)
-    bpy.context.view_layer.update()
-    graph = bpy.context.evaluated_depsgraph_get()
-    for target in repaired:
-        assert all(abs(value) < 10000 for corner in target.evaluated_get(graph).bound_box for value in corner)
-    return removed
+    found = runaways(scene)
+    for ob in found:
+        for m in ob.modifiers:
+            if m.type == 'BEVEL':
+                m.miter_outer = 'MITER_SHARP'
+        print('plain outer corners:', ob.name, flush=True)
+    left = [ob.name for ob in runaways(scene)]
+    assert not left, f'bevels still run away: {left}'
+    return len(found)

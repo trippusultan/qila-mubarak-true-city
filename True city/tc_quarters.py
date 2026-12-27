@@ -518,6 +518,7 @@ class Court:
         s.X, s.Y = s.W / 2, s.D / 2
         s.M = Matrix.Translation((s.x, s.y, z)) @ Matrix.Rotation(r, 4, 'Z')
         s.sides, s.drawn, s.todo, s.waters, s.kerbs, s.gates, s.ring_part, s.count = None, [], [], [], [], [], part, 0
+        s.up, s.paved = [], False                                   # what stands on the roofs; whether a tree needs a pit in the paving
         COURTS.append(s)
 
     def out(s, pts): return [(s.x + x * cos(s.r) - y * sin(s.r), s.y + x * sin(s.r) + y * cos(s.r)) for x, y in pts]
@@ -534,6 +535,7 @@ class Court:
         s.dep = {q: FAM[v[0]]['d'] if v else .6 for q, v in s.sides.items()}
         if s.ring_part != s.part:
             s.dep = {q: PART[s.ring_part]['shape'][2] if v else .6 for q, v in s.sides.items()}
+        s.paved = court not in ('Loam', 'Meadow', None)
         s.i = s.x0, s.x1, s.y0, s.y1 = -s.X + s.dep['W'], s.X - s.dep['E'], -s.Y + s.dep['S'], s.Y - s.dep['N']
         e = {q: EDGE_STEP if v and hf > .1 else 0. for q, v in s.sides.items()}     # the floor stands a little in front of the columns
         hole = R(s.x0 + e['W'], s.x1 - e['E'], s.y0 + e['S'], s.y1 - e['N'])
@@ -551,6 +553,8 @@ class Court:
         return f
 
     def put(s, shape, x, y, z=0., r=0., size=1., part=None):
+        if z > 3:
+            s.up.append((x, y))
         s.todo.append(lambda: B.add(B.mesh('Quarter ' + shape), s.M @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(r, 4, 'Z') @ Matrix.Scale(size, 4), s.col, part or s.part, s.sure))
 
     def row(s, shape, spots, z=0., r=0., size=1.):
@@ -558,6 +562,10 @@ class Court:
             s.put(shape, x, y, z, r, size)
 
     def tree(s, x, y, size=.4, kind='broad', z=0.):
+        if 0 <= z < .3 and (z or s.paved):
+            s.count += 1
+            for r, up, mat, rank in ((.8 if kind == 'broad' else .6, .12, 'Agra', 8), (.62 if kind == 'broad' else .44, .05, 'Loam', 8.1)):
+                s.lay(f'tree pit {s.count} {mat}', R(x - r, x + r, y - r, y + r), z + up, mat, rank)
         s.todo.append(lambda: B.tree(*s.out([(x, y)])[0], s.z + z, kind, size, s.col, s.part, 'D'))
 
     def bed(s, outline, z, kind):
@@ -707,7 +715,9 @@ def portal(k, w, spring, rise, W, H, m=PALE, trim=OCHRE, out=.7, tops=True, open
     """A gate front facing -y, standing in front of a wall at y = 0: deep cusped arch in a panelled frame, benches, small finial towers, doors."""
     s = (W - w) / 2
     for u in (-1, 1):
-        k.box(m, u * (w + s) / 2, -out / 2, -.1, s, out, spring + .1)
+        k.box(m, u * (w + s) / 2, -out / 2, -.1, s, out, H - .4)     # up to the beam, or one looks through beside the arch
+        if H - .5 - spring > .9:
+            panel(k, trim, u * (w + s) / 2, spring + .1, s - .24, H - .7 - spring, -out, -1, .07, .035)
         for h, hh in ((.15, spring * .42), (spring * .5, spring * .45)):
             panel(k, trim, u * (w + s) / 2, h, s - .24, hh, -out, -1, .07, .035)
         k.box(m, u * (w + s) / 2, -out - .3, -.1, s + .1, .62, .5)
@@ -1291,7 +1301,7 @@ def _(k, m, trim):
     L, W, h = 5.2, 4.0, 2.7
     def at(u, v):
         t = abs(v - .5) * 2
-        return (u - .5) * L * (1 + .05 * t), (v - .5) * W, h - (h - .55) * t ** .86 - .1 * sin(pi * u) * (1 - .4 * t)
+        return (u - .5) * L * (1 + .05 * t), (v - .5) * W, h - (h - .55) * t ** .86 - .1 * sin(pi * u) * t * (1.4 - .8 * t)      # no sag over the ridge pole
     cloth(k, m, at, 10, 10, trim)
     for v in (.12, .88):
         cloth(k, trim, lambda u, w, v=v: (lambda p: (p[0], p[1], p[2] + .012))(at(u, v - .04 + .08 * w)), 10, 1)
@@ -1307,7 +1317,7 @@ def _(k, m, trim):
         k.rod(CREAM, (x * .96, 0, h), (x * 1.75, 0, 0), .012, n=4)
         for t in (-.8, 0, .8):
             k.rod(CREAM, (t * L / 2, s * W / 2, .56), (t * L / 2, s * W * .78, 0), .012, n=4)
-    k.rod(WOOD, (-L / 2, 0, h - .02), (L / 2, 0, h - .02), .035, n=5)
+    k.rod(WOOD, (-L / 2, 0, h - .04), (L / 2, 0, h - .04), .035, n=5)
     k.box(SILK[2], .6, .7, .02, 2.0, .8, .1)
     k.box(SILK[3], .6, -.7, .02, 2.0, .8, .1)
 
@@ -1858,8 +1868,11 @@ def terrace(c, seed, things, sides='NESW'):
             n = max(1, int(math.dist(p, q) / 7.5))
             spots += [(p[0] + (q[0] - p[0]) * (i + .5) / n, p[1] + (q[1] - p[1]) * (i + .5) / n, z, r) for i in range(n)]
     rng.shuffle(spots)
-    for (x, y, z, r), what in zip(spots, things):
-        c.put(what, x, y, z, r)
+    for what in things:                                             # clear of the kiosks that stand there already
+        spot = next((p for p in spots if all(math.dist(p[:2], q) > 6 for q in c.up)), None)
+        if spot:
+            spots.remove(spot)
+            c.put(what, *spot)
 
 
 # ------------------------------------------------------------------ the women's quarter: parts 29, 30, 31
@@ -1903,8 +1916,8 @@ BEDS.row('Swing', [(-3.27, 22.4)], .55, 0, .96)
 terrace(BEDS, 2, ['Awning blue', 'Roof bed', 'Bangla small', 'Stair head', 'Roof bed', 'Bangla small', 'Awning red'])
 
 ENTRY = Court('Entrance court', outline_of('31'), '31', 'Women entrance court', 'C')
-ENTRY.plan(gates=[('W', 0, 2.6, 2.4, 1.0, .8), ('E', 0, 2.6, 2.4, 1.0)], part='31a', top=5.4, court='Flagstone', floor='Flagstone', out=PALE,
-           N='T DAAAAAD', E='T NDJJJOJJJDN', S='T DAAAAAD', W='T NDAAAOAAADN')
+ENTRY.plan(gates=[('W', -7.09, 2.6, 2.4, 1.0, .8), ('E', 0, 2.6, 2.4, 1.0)], part='31a', top=5.4, court='Flagstone', floor='Flagstone', out=PALE,
+           N='T DAAAAAD', E='T NDJJJOJJJDN', S='T DAAAAAD', W='T NDAOAAAAADN')
 for s in (-1, 1):
     ENTRY.put('Plane tree seat', 0, 11 * s)
     ENTRY.tree(0, 11 * s, .85, z=.5)
@@ -1919,7 +1932,7 @@ terrace(ENTRY, 3, ['Stair head', 'Awning gold', 'Chhatri red', 'Roof bed', 'Chha
 @ENTRY.draw
 def _(k):
     """A pierced wall just inside the gate, so that nobody sees into the court from the street."""
-    with moved(k, -9.2, 0, pi / 2):
+    with moved(k, -9.2, -7.09, pi / 2):
         k.box(PALE, 0, 0, 0, 5.2, .4, .9)
         for i in range(5):
             panel(k, RED, (i - 2) * 1.0, .12, .86, .66, -.2, -1, .05, .02)
@@ -1935,7 +1948,7 @@ def _(k):
 
 # ---- the gate from the south street, the house of its guard, the lanes and covered ways
 
-GATE = Court('Guard gate', R(197, 208, -223.5, -207.5), 'Z2', 'Women gate and lanes', 'D')
+GATE = Court('Guard gate', R(197, 208, -230.5, -214.5), 'Z2', 'Women gate and lanes', 'D')
 GATE.lay('floor', R(-5.5, 5.5, -8, 8), 0, 'Flagstone', 3)
 GATE.row('Chhatri red', [(-2.6, 5.4), (-2.6, -5.4)], 8.75)
 GATE.put('Awning gold', 1.6, 0, 8.75, pi / 2, .9)
@@ -1995,7 +2008,7 @@ for y in (-109, -180, -249, -311):
 def _(k):
     """The high wall between the street arcade and the courts, on both sides of the guard gate."""
     x = 197. - LANES.x
-    for a, e in ((-246, -223.5), (-207.5, -183)):
+    for a, e in ((-246, -230.5), (-214.5, -183)):
         lane_wall(k, (x, a - LANES.y), (x, e - LANES.y), 5.0, PLASTER, RED)
         lane_wall(k, (x + .7, e - LANES.y), (x + .7, a - LANES.y), 5.0, PLASTER, RED)
 
@@ -2026,12 +2039,15 @@ def _(k):
         a, e = sorted((s * 6.2, s * 66.5))
         lane_wall(k, (a, 3.2), (e, 3.2), 4.6)
         lane_wall(k, (e, -3.2), (a, -3.2), 4.6)
-        roof(k, a, e, -3, 3, 4.0)
         lane_wall(k, *(((66.5, 3.2), (66.5, -3.2)) if s > 0 else ((-66.5, -3.2), (-66.5, 3.2))), 4.6, holes=[(3.2, 2.0, 2.1, .8)])
-        for i in range(9):                                          # light openings in the roof, each under a small lantern
-            x = s * (10 + 6.6 * i)
-            k.box(RED, x, 0, 4.2, 1.5, 1.5, .5)
-            k.lat(PLASTER, x, 0, 4.7, [(.75, 0), (.72, .25), (.5, .55), (0, .74)], 8)
+        lights = sorted(s * (10 + 6.6 * i) for i in range(9))       # openings in the roof, with a kerb round them against the rain
+        for lo, hi in zip([a, *(x + .7 for x in lights)], [*(x - .7 for x in lights), e]):
+            roof(k, lo, hi, -3, 3, 4.0)
+        for x in lights:
+            for q in (-1, 1):
+                roof(k, x - .7, x + .7, *sorted((q * .7, q * 3)), 4.0)
+                k.box(RED, x, q * .8, 4.2, 1.8, .2, .22)
+                k.box(RED, x + q * .8, 0, 4.2, .2, 1.4, .22)
     R8 = 6.6
     for i in range(8):
         a = i * pi / 4 + pi / 8
@@ -2246,6 +2262,8 @@ def _(k):
     for s in (-1, 1):
         for q in (-1, 1):
             cx, cy = q * 9.8, -.6 + s * 9.7
+            with moved(k, z=-1.5):
+                steps(k, q * 3.4, -.6 + s * 2.0, pi if s > 0 else 0, 1.5, 1.4, RED, 6)
             for r, d, L in ((0, 7.7, 15.6), (pi, 7.7, 15.6), (pi / 2, 7.8, 15.4), (-pi / 2, 7.8, 15.4)):
                 with moved(k, cx - d * sin(r), cy + d * cos(r), r, -1.5):
                     for i in range(9):
@@ -2346,9 +2364,10 @@ def _(k):
         x, y = -21.6, s * 28.6
         k.lat(PLASTER, x, y, 0, [(.75, 0), (.75, 1.), (.62, 1.1), (.55, 6.4), (.8, 6.6), (.8, 6.75), (.5, 6.8), (.45, 8.2), (.7, 8.35), (.62, 8.45), (.6, 8.8), (.3, 9.4), (0, 9.6)], 8)
         k.fin(x, y, 9.5, .7)
-    with moved(k, -21.2, 0, pi / 2):
+    with moved(k, -20.95, 0, pi / 2):
         head(k, GILT, MARBLE, 0, 0, 2.6, 1.6, .9, 1.4, .3, 9, 4, RICH)
-        k.box(SLATE, 0, .12, .6, 1.6, .04, 3)
+        k.box(MARBLE, 0, .12, .6, 1.6, .04, 3)
+        panel(k, MARBLE, 0, .75, 1.3, 1.6, .10, -1, .06, .03, FLORA)
         for s in (-1, 1):
             k.lat(MARBLE, s * .95, -.1, .6, [(.14, 0), (.09, .2), (.08, 1.8), (.14, 2.0)], 10)
     for i in range(3):                                              # the three steps of the preacher
@@ -2383,7 +2402,7 @@ for s in (-1, 1):
     TWOYARDS.tree(s * 6.6, 8.6, .5)
 TWOYARDS.put('Chhatri red', 0, 26, 4.45)
 TWOYARDS.put('Divan', -3.8, 26.4, .6)
-TWOYARDS.put('Swing', 0, 26, .0, 0, .92)
+TWOYARDS.put('Swing', 0, 26, .6, 0, .83)
 
 
 @TWOYARDS.draw
@@ -2550,7 +2569,7 @@ for i in range(5):
     PAINTERS.put('Painting desk', 23, -y, .6, -pi / 2)
 PAINTERS.row('Paper line', [(-9.5, -24.6), (9.5, -24.6)], 0)
 PAINTERS.row('Paper line', [(-17.6, 8), (17.6, -8)], 0, pi / 2)
-PAINTERS.row('Flower jar', [(-4.6, -4.6), (4.6, 4.6), (4.6, -4.6), (-4.6, 4.6)])
+PAINTERS.row('Flower jar', [(-4.6, -4.6), (4.6, 4.6), (4.6, -4.6), (-4.6, 4.6)], -.35)
 PAINTERS.row('Bangla small', [(-20, -30), (20, -30)], 5.12)
 terrace(PAINTERS, 21, ['Awning blue', 'Stair head', 'Awning gold', 'Roof bed', 'Stair head'])
 
@@ -2603,7 +2622,7 @@ terrace(TAILORS, 22, ['Stair head', 'Awning blue', 'Roof bed'], 'W')
 
 JOINERS = Court('Joiners and turners', R(24, 73, 248, 316), 'Z1', 'Workshops joiners')
 JOINERS.plan(hf=.3, gates=[('E', -10, 3.6, 2.7, 1.1, .8)], court='Loam', floor='Flagstone', bare=4.2)
-at = hall(JOINERS, -24.4 + 18 * G, 6, pi / 2, 7, 'tiles')
+at = hall(JOINERS, -24.4 + 18 * G, 6, pi / 2, 7, 'vault')
 for i in range(7):
     JOINERS.put(('Bench', 'Bench', 'Timber stack')[i % 3], *at((i - 3) * FAM['P']['w'], 2.6), .3, pi / 2)
     JOINERS.put(('Bench', 'Jars', 'Bench')[i % 3], *at((i - 3) * FAM['P']['w'], 8.4), .3, pi / 2)
@@ -2653,6 +2672,7 @@ def _(k):
         with moved(k, 4.5 * sin(i * pi / 2), 10 - 4.5 * cos(i * pi / 2), i * pi / 2):
             if i == 0:
                 portal(k, 1.5, 3.0, .7, 3.4, 5.2, PALE, OCHRE, .5, False, .0)
+                leaves(k, 0, 1.45, 2.1, -.22, .9, 0)                # the wall is solid behind it, so the door stands in the arch
             for x in (-2.9, 2.9) if i == 0 else (-2.9, 0, 2.9):
                 panel(k, OCHRE, x, 1.9, 2.2, 2.8, 0, -1, .1, .06, None)
                 panel(k, RED, x, 3.0, .7, .9, -.02, -1, .08, .05, SLATE)
@@ -2661,7 +2681,7 @@ def _(k):
             eave(k, RED, OCHRE, 9.8, 6.1, 0, 1.2, .34, .9, .8)
             crest(k, PALE, 9.2, 6.2, .95, .1, 9)
             for j in range(4):
-                k.box(MARBLE, 0, -1.2 - .32 * j, -.05, 2.4, .34, .05 + .9 * (4 - j) / 5) if i == 0 else None
+                k.box(MARBLE, 0, -2.17 - .32 * j, -.05, 2.4, .34, .05 + .9 * (4 - j) / 5) if i == 0 else None
     k.lat(PALE, 0, 10, 6.1, [(3.0, 0), (3.0, 1.3), (3.15, 1.35), (3.15, 1.5), (0, 1.55)], 16)
     k.dome(MARBLE, 0, 10, 7.6, 2.6, 3.8)
 
@@ -2901,8 +2921,8 @@ for i, (x0, x1) in enumerate(((-39.2, -21.8), (-18.2, -3.6 + gx), (gx + 3.6, 18.
 for y in (-26, -20.5, -15, 15, 20.5, 26):
     for s in (-1, 1):
         SOUTHGARDEN.tree(gx + s * 2.3, y, .42, 'cypress', .13)
-SOUTHGARDEN.row('Chhatri', [(-38.2, -26.7), (38.2, -26.7), (38.2, 26.7), (-38.2, 26.7)], .1, 0, .95)
-SOUTHGARDEN.row('Flower jar', [(gx + 8, 8), (gx - 8, 8), (gx + 8, -8), (gx - 8, -8)], .45)
+SOUTHGARDEN.row('Chhatri', [(-37.6, -26.4), (37.6, -26.4), (37.6, 26.4), (-37.6, 26.4)], -.3, 0, .95)
+SOUTHGARDEN.row('Flower jar', [(gx + 6.6, 6.6), (gx - 6.6, 6.6), (gx + 6.6, -6.6), (gx - 6.6, -6.6)], .45)
 
 ROSES = Court('Rose garden', outline_of('34'), '34', 'Bazaar gardens', 'C')
 gx = 58.2 - ROSES.x
@@ -2920,8 +2940,8 @@ ROSES.channel(-24.6, gx - 2.8, -1.0, -.4)
 for x, y in ((-20, -19.5), (-7, -19.5), (-20, 18.6), (-7, 18.6), (-13.6, 6), (-13.6, -7.2)):
     ROSES.tree(x, y, .5, z=-.55)
 ROSES.row('Bangla small', [(-.6, .3)], .0)
-ROSES.row('Flower jar', [(-3.4, 2.9), (2.4, 2.9), (-3.4, -2.9), (2.4, -2.9)])
-ROSES.row('Chhatri', [(-23.4, -23.9), (-23.4, 23.9)], .02, 0, .85)
+ROSES.row('Flower jar', [(-2.0, 2.9), (.8, 2.9), (-2.0, -2.9), (.8, -2.9)])
+ROSES.row('Chhatri', [(-23.0, -23.2), (-23.0, 22.3)], -.55, 0, .85)
 lay('bazaar garden lane 33', R(55, 61.4, -26, -12.9), GROUND + .02, 'Flagstone', 2, 'Z3', 'D')
 lay('bazaar garden lane 34', R(55, 61.4, 12.9, 27), GROUND + .02, 'Flagstone', 2, 'Z1', 'D')
 
@@ -2965,7 +2985,7 @@ def _(k):
     w, H, D = 10 * G, 8.4, 11.4
     for s in (-1, 1):
         k.box(PALE, s * w / 2, .45, -.3, 2.5 / 2 + .02, 1.5, 4.4) if s < 0 else None
-        k.box(PLASTER, s * (w / 2 - .62), D / 2 + .4, -.3, .1, D - 1, 6.4)
+        k.box(PLASTER, s * (w / 2 - .62), D / 2 + .4, -.3, .1, D - 1.06, 8.6)
         for z, h in ((.4, 1.4), (2.0, 1.8)):
             panel(k, RED, s * (w / 2 - .98), z, .7, h, -.02, -1, .07, .04)
         k.box(PALE, s * (w / 2 - .98), .3, -.3, .74, .7, 4.4)
@@ -2973,7 +2993,7 @@ def _(k):
     skin(k, RED, [[(-w / 2 - .5, -.8, 7.5), (-w / 2 + .5, -.8, 7.5), (-w / 2 + .5, .1, 7.5), (-w / 2 - .5, .1, 7.5)], [(-w / 2 - .3, -.1, 8.2), (-w / 2 + .3, -.1, 8.2), (-w / 2 + .3, .1, 8.2), (-w / 2 - .3, .1, 8.2)]], True)
     head(k, PLASTER, PALE, 0, .3, 4.1, w - 2.7 + .0, 2.7, H - 4.1, .7, 0, 4, RICH)
     for s in (-1, 1):
-        k.box(PALE, s * (w / 2 - .68), .3, 4.1, 1.38, .7, H - 4.1)
+        k.box(PALE, s * (w / 2 - .685), .3, 4.1, 1.37, .7, H - 4.1)
         boss(k, RED, s * 2.4, -.05, 7.15, .36, -1)
     k.box(RED, 0, .3, H - .5, w, .9, .14)
     k.box(RED, 0, .3, H, w, .94, .14)
@@ -3119,14 +3139,14 @@ VIEWS = {
     'elephant_hall': spot(ELEPHANTS, -14, -13, 1.6, 6, 8, 3.6, 24),
     'x_sunk': spot(SUNK, 19.4, -20, 1.6, -4, 8, 1.6, 24),
     'x_red': spot(REDHOUSE, -14, -19, 1.6, 4, 10, 3.6, 22),
-    'x_gate': spot(GATE, -27, -3.5, 1.6, -4, 0, 4.4, 26),
+    'x_gate': spot(GATE, -25, .6, 1.6, -4, 0, 4.4, 24),
     'x_fair': spot(FAIR, -13, -24, 1.6, 4, 4, 2.0, 24),
     'x_beds': spot(BEDS, -16.5, -.9, 1.6, 6, 3, 2.0, 24),
     'x_entry': spot(ENTRY, -10, -16, 1.6, 4, 8, 2.6, 22),
     'x_mosque': spot(PRAYER, 14.5, -10, 1.6, -14, 1, 4.4, 24),
     'x_baths': spot(BATHYARD, 11, 7, 1.6, -6, -9, 3.4, 22),
     'x_kitchen': spot(COOKS, 9, -23, 1.6, -8, 4, 2.8, 24),
-    'x_chutes': spot(CHUTES, 2.6, -22, 1.6, -1, 0, 2.8, 24),
+    'x_chutes': spot(CHUTES, 5.2, -22, 1.6, -1, 0, 2.8, 24),
     'x_painters': spot(PAINTERS, 12, 15, 1.6, -4, -20, 2.6, 24),
     'x_smiths': spot(SMITHS, 12, -22, 1.6, -2, 8, 4, 24),
     'x_joiners': spot(JOINERS, 20, -14, 1.6, -4, 6, 3, 24),

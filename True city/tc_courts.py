@@ -551,7 +551,7 @@ def eaves(st, w, yf, zt, stone, pale, brackets=3, reach=1.):
     for i in range(brackets):
         x = -h + i * w / brackets
         st.prism([(yf + y * reach, zt + z) for y, z in BRACKET], x - .055, x + .055, SLOT[stone])
-        bx(st, stone, x - .09, x + .09, yf - .04, yf + .05, zt - .62, zt - .515)
+        bx(st, stone, x - .09, x + .09, yf - .06, yf + .05, zt - .62, zt - .515)
 
 
 def parapet(st, w, yf, zr, band, h, stone, pale, n=5, inlay=None, back=None):
@@ -1045,7 +1045,7 @@ def corners(b):
         y0, y1 = sorted((s * AY, s * RY))                           # the east range is a metre and a half deeper than one room
         parts = ((RY, NEY - 3.5 * G), (NEY + 3.5 * G, AY)) if s > 0 else ((-AY, -RY),)
         for i, (y0, y1) in enumerate(parts):
-            block(f'audience {n}-east back {i}', AX1 + AD / 2 - .02, AXE, y0, y1, z, AF + A_TOP + .38, AF + A_TOP + .93, 'Courts/Audience court', '5a', None)
+            block(f'audience {n}-east back {i}', AX1 + AD / 2, AXE, y0, y1, z, AF + A_TOP + .38, AF + A_TOP + .93, 'Courts/Audience court', '5a', None)
         y0, y1 = (QY0, QY0 + QD) if s < 0 else (QY1 - QD, QY1)
         block(f'private {n}', QX0, QX0 + QD, y0, y1, QZ, QZ + .4 + P_TOP + .38, QZ + .4 + P_TOP + .88, 'Courts/Private court', '9b', 'Court white kiosk')
     for s, n in ((-1, 'west'), (1, 'east')):                        # the north street ends at its triple gate

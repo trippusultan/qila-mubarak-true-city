@@ -154,18 +154,21 @@ def free(e, lo=0., hi=None):
 ARM = [(570, 330), (515, 354), (470, 388), (416.4, 426.5), (219.9, 548.6), near, far, (168, 606), (163, 640), (190, 682), (232, 728), (300, 760), (400, 768), (500, 748), (580, 720)]
 ARM[5:7] = [tuple((a + b) / 2 for a, b in zip(near, far))]          # the side channel passes under the middle of the bridge
 TOWN_S = [(481.3, -360), (478, -376), (471, -394), (466, -430), (470, -520), (485, -640), (505, -900)]
-TOWN_N = [offset(SCARP, DITCH)[-1], (132, 608), (122, 644), (150, 700), (196, 752), (262, 800), (330, 840), (360, 900), (360, 1100)]
+TOWN_N = [offset(SCARP, DITCH)[-1], (132, 608), (122, 644), (100, 690), (20, 722), (-120, 770), (-300, 890), (-480, 1060), (-515, 1100)]
+BEND = [(-515, 1100), (-640, 1250), (-900, 1560), (-1200, 1900), (-1500, 3000)]      # on beyond the detailed ground: the river comes from the north-west,
+                                                                    # along the city wall between the Water Bastion and the Nigambodh Gate
 SALIM = [tuple(p) for p in C.SALIMGARH[:-1]][::-1]                  # clockwise, as the fort
-SHORE = [(-900, 600), (-400, 556), (-200, 545), (0, 538), (200, 530), (300, 518), (380, 530), (460, 536), (620, 512), (730, 486), (900, 440), (1100, 400)]
+SHORE = [(-900, 600), (-400, 556), (-200, 545), (0, 538), (200, 530), (300, 518), (380, 530), (460, 536), (620, 512), (730, 486), (745, 470), (770, -40), (890, -215), (1060, -395), (1100, -430),
+         (1250, -555), (1560, -810), (1900, -1110), (3000, -1400)]
 
 
 def shore(y): return between(y, SHORE) + 4.5 * math.sin(y * .021) + 2.2 * math.sin(y * .067 + 1)
-def far_shore(y): return 1085 + 25 * math.sin(.006 * y) + 9 * math.sin(.023 * y + 2)
+def far_shore(y): return 1085 + 25 * math.sin(.006 * y) + 9 * math.sin(.023 * y + 2) - .8 * max(0, y - 800) ** 2 / (abs(y - 800) + 150)
 
 
 def bank(x, y):
     """The river side: a flat sandy beach at the foot of walls, a natural slope up to the town, a shallow bed under the water."""
-    if x > 800:
+    if x > (shore(y) + far_shore(y)) / 2:
         d = x - far_shore(y)
         return RIVER + (min(5.4, .06 * d) + .25 * math.sin(x * .05) * math.sin(y * .04) * min(1, d / 40) if d > 0 else max(-2.2, .08 * d))
     p = x, y
@@ -173,11 +176,11 @@ def bank(x, y):
     if wet <= 0:
         return RIVER + max(-2.2, .09 * wet)
     wall = min(away(p, [*W[6:13], (484.6, -331), *OUTWORK[1:]]), away(p, SALIM + SALIM[:1]))
-    town = min(away(p, TOWN_S[2:]), away(p, TOWN_N))                # from the outwork to the third point there is a quay wall instead
+    town = min(away(p, [*TOWN_S[2:], (505, -3000)]), away(p, [*TOWN_N, *BEND[1:]]))                # from the outwork to the third point there is a quay wall instead
     beach = FOOT - 2.2 * ease(wall / (wall + wet)) ** 1.25
     t = town / (town + wet)
     slope = -7.6 * ease(t / .5) - 2. * ease((t - .4) / .6)
-    return max(beach, slope) + .10 * math.sin(x * .19 + y * .05) * math.sin(y * .13) * min(1, wet / 8) * min(1, wall / 4, town / 4)
+    return max(beach, slope) + .10 * math.sin(x * .19 + y * .05) * math.sin(y * .13) * min(1, wet / 8) * min(1, wall / 4, town / 4) + .32 * min(1, wet / 6) * max(0, 1 - wet / 40)       # a clear edge to the water
 
 
 def fort_mound(x, y): return .8 + .5 * math.sin(x * .021) * math.sin(y * .017) + .22 * math.sin(x * .07 + y * .05)
@@ -212,9 +215,10 @@ ZONES = [
     zone('Wall way to the south bridge', [(112.1, -429 - LAND), (112.1, -429 + LAND), (104.1, -429 + LAND), (104.1, -426.2), (92.9, -435.4), (101.7, -444.2)],
          lambda x, y: -.3 * ease((x - 97) / 9), 'Flagstone', 'Delhi quartzite', 2, '23a', 'D'),        # the Delhi outwork lies .3 lower
     zone('Wall river bank', [(640, -900), (640, 1100), *TOWN_N[::-1], W[6], (300, 440), (470, 310), (470, -320), SCARP[0], offset(SCARP, DITCH)[0], *TOWN_S], bank, 'Alluvial silt', 'Alluvial silt', -.5,
-         'River', 'C', grid=4.5),
-    zone('Wall river bed', rect(640, 1040, -900, 1100), RIVER - 2.2, 'Alluvial silt', 'Alluvial silt', -.4, 'River', 'C'),
-    zone('Wall far bank', rect(1040, 1400, -900, 1100), bank, 'Alluvial silt', 'Alluvial silt', -.4, 'River', 'C', grid=24),
+         'River', 'C', grid=4.5, water=RIVER),
+    zone('Wall river bed', rect(640, 1040, -900, 700), RIVER - 2.2, 'Alluvial silt', 'Alluvial silt', -.4, 'River', 'C'),
+    zone('Wall far bank, bend', rect(640, 1040, 700, 1100), bank, 'Alluvial silt', 'Alluvial silt', -.4, 'River', 'C', grid=16, water=RIVER),
+    zone('Wall far bank', rect(1040, 1400, -900, 1100), bank, 'Alluvial silt', 'Alluvial silt', -.4, 'River', 'C', grid=24, water=RIVER),
     zone('Wall Salimgarh ground', SALIM, fort_mound, 'Loam', 'Delhi quartzite', 1, 'Salimgarh', 'A', grid=14),
     zone('Wall bridge gate passage', patch(TIP, TIPGATE - 1.9, TIPGATE + 1.9, -1.5, 6), 0., 'Flagstone', 'Agra', 3, '25', 'C'),
     zone('Wall Water Gate court', [E[SE].at(8), *OUTWORK], PART['24']['floor'], 'Flagstone', 'Agra', 2, '24', 'A'),
@@ -913,10 +917,11 @@ def river_wall(b):
         k.box(k.b, 0, 0, .95, 4 * G, .2, .07)
     with b.unit('Wall purdah screen') as k:
         river_screen(k)
-    taken = sorted((extent(p['shape'])[2:] for p in C.P if p['kind'] in ('palace',) and extent(p['shape'])[1] > 483.5))
+    stand = {'7': (-23.1, 23.8), '12': (-138.9, -116.2)}            # where the walls of these two really begin
+    taken = sorted((stand.get(p['code'], extent(p['shape'])[2:]) for p in C.P if p['kind'] in ('palace',) and extent(p['shape'])[1] > 483.5))
     lo, gaps = B, []
     for a, c in taken:
-        if a - lo > 1.5:
+        if a - lo > 1.:
             gaps.append((lo, a))
         lo = max(lo, c)
     if A - lo > 1.5:
@@ -1209,6 +1214,14 @@ RUBBLE = [(1.5, -13), (1.15, -7.6), (.95, -7.3), (0, 3.2), (.14, 3.3), (.14, 3.5
 BASTIONS = [(507, 405), (451, 434), (403, 468.5), (354, 504), (306, 535), (258, 562.8), (191.5, 628), (225, 662), (257, 702), (303, 726), (374, 729.6), (443, 727), (460, 684), (476, 651), (478, 615), (484.8, 575), (491.5, 533), (498, 495), (504, 458)]
 
 
+def trimmed(path, d):
+    """The line without its first d metres."""
+    while (L := math.dist(path[0], path[1])) <= d:
+        d, path = d - L, path[1:]
+    p, q = path[:2]
+    return [(p[0] + (q[0] - p[0]) * d / L, p[1] + (q[1] - p[1]) * d / L), *path[1:]]
+
+
 def salimgarh(b):
     """The older river fort of 1546: rubble walls with round bastions, some trees on bare earth. Heights are a guess, the ring is measured."""
     rng = random.Random(1546)
@@ -1221,6 +1234,7 @@ def salimgarh(b):
             path.append((p[0] + (q[0] - p[0]) * i / n - t[1] * o, p[1] + (q[1] - p[1]) * i / n + t[0] * o))
     start = min(range(len(path)), key=lambda i: math.dist(path[i], (196, 600)))
     path = path[start:] + path[:start + 1]
+    path = trimmed(trimmed(path, 5.9)[::-1], 5.9)[::-1]             # the gate towards the bridge stands in the gap
     with b.unit('Wall of Salimgarh') as k:
         sweep(k, path, [(o, z, k.stonegrey if j not in (5, 6, 9, 10) else k.rose) for j, (o, z) in enumerate(RUBBLE)])
     b.put('Wall of Salimgarh', col='Salimgarh', part='Salimgarh', sure='A')
@@ -1297,7 +1311,7 @@ def not_near(x, y):
 
 def river(b):
     b.water('Wall water of the Yamuna', rect(484.7, 1135, -900, 1100), RIVER, 'River', 'River', 'C')
-    b.water('Wall water of the side channel', [(484.7, 326), (404.5, 408), (208, 530.6), (185, 547.6), (170, 557), (164, 560), (162, 577), (100, 620), (100, 900), (484.7, 900)], RIVER, 'River', 'River', 'C')
+    b.water('Wall water of the side channel', [(484.7, 326), (404.5, 408), (208, 530.6), (185, 547.6), (170, 557), (164, 560), (162, 577), (100, 620), (100, 700), (-600, 760), (-600, 1100), (484.7, 1100)], RIVER, 'River', 'River', 'C')
     with b.unit('Wall landing steps') as k:                         # drawn towards +x, first tread at the top
         for i in range(12):
             k.box(k.rd, i * .42 + .2, 0, -13, .44, 9.8 + .0 * i, 13 - i * .19)
@@ -1306,7 +1320,7 @@ def river(b):
             k.box(k.b, 2.2, s * 5.2, .25, 5.4, 1.1, .14)
             k.lat(k.b, 5.2, s * 5.2, -13, [(1.1, 0), (1.0, 13.0), (1.15, 13.1), (1.15, 13.35), (.6, 13.5), (.35, 13.7), (.5, 13.95), (0, 14.5)], 8)
     x = shore(MUSAMMAN[1]) - 2.5
-    b.put('Wall landing steps', x, MUSAMMAN[1], RIVER + .55, col='Supposition/River landing', part='8', sure='D')
+    b.put('Wall landing steps', x, MUSAMMAN[1], RIVER + .55, col='Supposition/River landing', part='River', sure='D')
     rng = random.Random(1670)
     for (dx, y, r) in ((9, 58, 1.35), (13, 40, 1.8), (30, 20, 1.2), (16, -96, 1.75), (24, -118, 1.4), (12, 196, 1.5), (60, 120, .7), (11, -342, 1.5), (18, -330, 1.9), (150, -60, 1.1), (210, 170, 1.9)):
         b.put('River skiff', shore(y) + dx, y, RIVER, r, col='Supposition/Boats', part='River', sure='D')

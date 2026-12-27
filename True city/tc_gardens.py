@@ -758,7 +758,7 @@ def rain_pavilion(b):
         for s in (-1, 1):                                           # plinth in marble with sunk panels, open in the middle for the chute
             sweep(k, [m, k.iv, m, m, m, k.g, m, m], *sorted((s * 2.24, s * w)), -d, d,
                   [(0, low), (0, low + .28), (-.03, low + .32), (-.05, low + .34), (-.05, -.30), (-.03, -.28), (0, -.24), (0, -.10), (-.3, -.10)])
-            k.box(m, s * (pit + .18), -d + .18, low, .36, .36, 1.52)
+            k.box(m, s * (pit + .21), -d + .17, low, .42, .36, 1.52)
             for y, r in ((-d + .05, 0), (d - .05, pi)):
                 f = len(k.F)
                 for i in range(4):
@@ -784,7 +784,7 @@ def rain_pavilion(b):
             k.box(m, s * (pit + .18), 0, -.14, .36, 4.48, .04)
             k.box(m, 0, s * (pit + .18), -.14, 3.76, .36, .04)
         k.box(k.ma, 0, 0, low, 4.5, 4.5, .20)
-        k.box(m, 0, -d + .18, -.14, 3.76, .36, .04)
+        k.box(m, 0, -d + .18, -.14, 3.76, .36, .10)
         roof(k, MARBLE_ST, -w + .15, w - .15, -d + .15, d - .15, H, T, bays=(3, 3))
         k.box(m, 0, d - .42, 0, 4.7, .20, H - .5)                    # screen behind the water slope
         for s in (-1, 1):
@@ -803,13 +803,13 @@ def rain_pavilion(b):
             hall.line([(x, y) for x in xs])
         for x in xs:
             hall.line([(x, y) for y in ys], posts=False)
-        for x in (-w + 1.2, w - 1.2):
-            for y in (-d + 1.2, d - 1.2):
+        for x in (-w + 1.6, w - 1.6):
+            for y in (-d + 1.6, d - 1.6):
                 b.add(b.mesh(chattri(b, 'marble')), at @ Matrix.Translation((x, y, T - .62)), tag, code, 'B')
         for r, dist in ((0, d), (0, -pit), (Q, -pit), (pi, -pit), (-Q, -pit)):      # the chute, and the four falls into the tank
             turned = at @ Matrix.Rotation(r, 4, 'Z')
             if dist > 0:
-                place = Matrix.Translation((0, -d, -1.32))
+                place = Matrix.Translation((0, -d, -1.61)) @ Matrix.Diagonal((1, 1, 1.24, 1))       # down to the water of the channel
             else:
                 place = Matrix.Translation((0, pit, -1.02)) @ Matrix.Diagonal((1, 1, .74, 1))
             b.add(b.mesh('Garden | candle niches'), turned @ place, tag, code, 'B')
@@ -943,8 +943,8 @@ def moti_mahal(b):
             hall.door((i - 2) * bay, s * wy, bay)
         hall.door(s * 6.6, 0, 2 * wy, True)
         hall.door(s * (w - .3), 0, 2 * wy + .5, True)
-    for x in (-w + 1.6, w - 1.6):
-        for y in (-d + 1.6, d - 1.6):
+    for x in (-w + 1.85, w - 1.85):
+        for y in (-d + 1.85, d - 1.85):
             b.add(b.mesh(chattri(b, 'white')), at @ Matrix.Translation((x, y, T - .55)) @ Matrix.Scale(1.25, 4), col, '16a', 'B')
     b.water('Garden Moti rill', rect(x0 + .3, x0 + d - wy + 1.9, cy - 1.24, cy + 1.24), z + .075, col, '16a', 'D')
     b.water('Garden Moti tank', box(cx, cy, 2 * q - .48, 2 * q - .48), z + 1.10, col, '16a', 'B')
@@ -1578,6 +1578,25 @@ def small_fountains(b):
 
 # ================================================================ all of it
 
+def stream_mouths(b):
+    """Where the Stream of Paradise passes under a palace: a low cusped water arch with a marble grille before its end wall."""
+    with b.unit('Garden | mouth of the stream') as k:
+        w = 2 * SW + .1
+        k.arch(k.w, 0, .475, 0, w, .80, .75, 2.30, .95, 9, k.g)
+        for s in (-1, 1):
+            k.box(k.w, s * (w / 2 + .3), .475, 0, .6, .95, 2.30)
+            k.frame(k.g, s * (w / 2 + .3), -.012, .25, .36, 1.75, .025, .02)
+        k.box(k.w, 0, .43, 2.30, w + 1.4, 1.1, .12)
+        k.box(k.w, 0, .47, 2.42, w + 1.2, .96, .10)
+        k.box(k.dk, 0, .90, 0, w, .06, 2.2)
+        for i in range(11):
+            k.rod(k.w, ((i - 5) * w / 11, .42, .02), ((i - 5) * w / 11, .42, 2.), .028, n=6)
+        k.box(k.w, 0, .42, .62, w, .05, .05)
+    for s in (-1, 1):                                               # both ends of the Rang Mahal
+        b.put('Garden | mouth of the stream', SX, s * 23.82, RZ + .03, 0 if s < 0 else pi, 1, 'Supposition/Gardens/Mouths of the stream', '22b', 'D')
+        b.water(f'Garden stream mouth {s}', box(SX, s * 23.37, 2 * SW, .9), RZ + .075, 'Supposition/Gardens/Mouths of the stream', '22b', 'D')
+
+
 def build(b):
     furniture(b)
     great_tank(b)
@@ -1593,6 +1612,7 @@ def build(b):
     walls(b)
     feed(b)
     small_fountains(b)
+    stream_mouths(b)
     for name, outline, z, part, sure in SHEETS:
         b.water('Garden ' + name, outline, z, 'Water of the gardens', part, sure)
     for x, y, z, kind, s, part in TREES:

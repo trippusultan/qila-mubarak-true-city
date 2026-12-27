@@ -34,6 +34,9 @@ def light(b, T):
     col = b.col('Light and air')
     for ob in dst.objects:
         col.objects.link(ob)
+        if ob.type == 'MESH':                                       # the haze reaches as far as the plain
+            for v in ob.data.vertices:
+                v.co.x, v.co.y = math.copysign(9500, v.co.x), math.copysign(9500, v.co.y)
 
     def wisps(g, k):
         p = g.node('NewGeometry').outputs['Position']
@@ -52,6 +55,7 @@ def cameras(b, T):
     P4.update(PREFIX=T.PREFIX, SHOTS=tc_shots.SHOTS, stands=lambda scene, shot: True)
     made = P4['make_cameras'](b.scene, b.col('Cameras'))
     for n, ob in made.items():
+        ob.data.clip_end = 16000
         ob['exposure'], ob['shape'] = tc_shots.EXPOSURE + tc_shots.SHOTS[n - 1]['ev'], tc_shots.SHOTS[n - 1]['shape']
         b.scene.timeline_markers.new(tc_shots.SHOTS[n - 1]['name'], frame=n).camera = ob
     s = b.scene
@@ -119,7 +123,9 @@ def main():
         zones.append(tc_ground.zone('test floor', [(-900, -900), (1400, -900), (1400, 1000), (-900, 1000)], -1, 'Loam', rank=-9))
     tc_ground.lay(b, zones)
     print('FINISHED', b.finish(), f'{time.time() - start:.0f} s', flush=True)
-    from repair_quarter import repair_bevel_spikes
+    from overlaps import part_overlaps
+    print('faces in one plane set apart, round by round:', part_overlaps(s), f'{time.time() - start:.0f} s', flush=True)
+    from repair_quarter import repair_bevel_spikes                  # last, for every change of a shape can set a bevel off
     repair_bevel_spikes(s)
     bpy.context.view_layer.update()
     light(b, T)

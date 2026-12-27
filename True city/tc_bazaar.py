@@ -253,6 +253,7 @@ def shell(b):
         for s in (-1, 1):                                           # masonry between two shops
             for e in (-1, 1):
                 k.box(k.iv, e * (PITCH / 2 - .008), s * 6.15, 0, .012, 3.7, 10.7)
+            k.box(k.iv, 0, s * 6.05, 4.06, PITCH, 3.4, .15)         # ceiling of the shop and floor of the room above
     for x in NEW:
         b.put('Bazaar | roof over one bay', x, 0, ROAD, col=col, part='2', sure='A')
         for r, y in ((0, 8.05), (math.pi, -8.05)):
@@ -273,7 +274,7 @@ def shell(b):
         for sx in (-1, 1):                                          # behind the slanting and the great walls
             for sy in (-1, 1):
                 q = lambda pts: [(MID + sx * x, sy * y) for x, y in pts]
-                for pts, z0, z1 in ((q([(7.55, WALL + 1.9), (7.55, 12.8), (1.3, 12.8), (1.3, 10.9), (4.62, 10.9), (4.62, 9.9)]), -1.1, 5.2),
+                for pts, z0, z1 in ((q([(4.62, 10.9), (4.62, 9.9), (7.55, WALL + 1.9), (7.55, 12.8), (2.6, 12.8), (2.6, 11.6), (1.3, 11.6), (1.3, 10.9)]), -1.1, 5.2),     # the inner corner first: the top is a fan
                                     (q([(7.55, WALL + 1.9), (7.55, 10.9), (4.62, 10.9), (4.62, 9.9)]), 5.2, TOP),
                                     (q([(4.08, 7.75), (4.62, 7.75), (4.62, 10.9), (4.08, 10.9)]), 0, 10.7)):
                     n = len(pts)
@@ -293,7 +294,7 @@ def shell(b):
             for e in (-1, 1):
                 k.box(k.iv, MID + e * 3.61, s * 11.86, -1.1, 2.02, 1.93, TOP + .6)
                 k.box(k.iv, MID + e * 2.02, s * 11.85, 0, 1.44, .42, TOP - .5)
-                k.lat(k.b, MID + e * 4.62, s * 12.86, -1.1, [(.20, 0), (.20, .9), (.13, 1.0), (.12, TOP + 1.1), (.19, TOP + 1.2), (.19, TOP + 1.3), (.10, TOP + 1.4)], 8)
+                k.lat(k.b, MID + e * 4.62, s * 12.86, -1.1, [(.20, 0), (.20, .9), (.13, 1.0), (.12, TOP + 1.1), (.19, TOP + 1.2), (.19, TOP + 1.3), (.10, TOP + 1.4), (0, TOP + 1.45)], 8)
             k.arch(k.iv, MID, s * 11.85, 0, 2.6, 2.6, 1.2, 4.9, .42, 9, k.c, False, True)
             k.box(k.iv, MID, s * 11.85, 4.85, 2.7, .42, .55)
             k.arch(k.iv, MID, s * 11.85, 5.4, 1.7, 1.2, .8, TOP - 5.9, .42, 7, k.c, False, True)
@@ -306,8 +307,8 @@ def shell(b):
             k.box(k.iv, MID, s * 12.86, TOP - .62, 9.3, .16, .12)
             k.box(k.iv, MID, s * 12.86, TOP - .10, 9.3, .20, .12)
             j = len(k.F)
-            k.frame(k.c, 0, 0, 0, 6.6, TOP - 1.3, .09, .05)
-            k.rot(j, MID, s * 12.83, 0, .2)
+            k.frame(k.c, 0, 0, 0, 6.6, TOP - .95, .09, .05)
+            k.rot(j, MID, s * 12.83, 0, -.15)
             k.box(k.b, MID, s * 13.0, -1.15, 3.4, .5, 1.1)
             for i in range(4):
                 k.box(k.b, MID, s * (13.35 + i * .3), -1.15, 3.4, .32, .92 - i * .23)
@@ -337,7 +338,7 @@ def portal(b):
                     j = len(k.F)
                     k.frame(k.a, 0, 0, 0, w - .22, high - .16, .10, .07)
                     k.rot(j, front + .03, y, math.pi / 2, z + .06)
-                slab(k.a, front - .8, front - .28, y - w / 2, y + w / 2, -1.2, 9.0)
+                slab(k.a, front - .8, front - .42, y - w / 2, y + w / 2, -1.2, 9.0)
                 k.arch(k.a, front - .32, y, -.05, 1.25, 1.55, .6, 3.0, .12, 7, k.c, True)
                 for e in (-1, 1):
                     slab(k.a, front - .38, front - .26, *sorted((y + e * .625, y + e * 1.28)), -.05, 2.95)
@@ -391,8 +392,8 @@ def portal(b):
             k.lat(k.w, inner + .3, s * 2.35, 0, [(.10, 0), (.13, .15), (.09, .28), (.08, 2.7), (.14, 2.9), (.10, 3.05)], 12)
         # spandrels: a sunk field framed in marble, with a lotus boss each side
         j = len(k.F)
-        k.frame(k.w, 0, 0, 0, 7.5, 8.9, .11, .05)
-        k.rot(j, x1 + .02, 0, math.pi / 2, 0)
+        k.frame(k.w, 0, 0, 0, 7.5, 9.02, .11, .05)                  # its lower bar lies under the road
+        k.rot(j, x1 + .02, 0, math.pi / 2, -.12)
         for s in (-1, 1):
             j = len(k.F)
             k.lat(k.w, 0, 0, 0, [(.42, 0), (.44, .04), (.34, .07), (.30, .05), (.16, .10), (0, .13)], 24, .07)

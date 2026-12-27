@@ -1282,11 +1282,12 @@ def drum_house(b, stock):
             panel(st, .14, z0, BACK - .14, z1, 0, -1, 0, .05, .02)
             st.move(n, Matrix.Translation((s * e, 0 if s > 0 else BACK, 0)) @ Matrix.Rotation(s * math.pi / 2, 4, 'Z'))
     path = [(-e, BACK), (-e, 0), (e, 0), (e, BACK)]
-    st.sweep(path, [(0, 8.68), (.05, 8.70), (.07, 8.78), (.03, 8.84), (.03, 9.02), (.10, 9.10), (.14, 9.20), (.14, 9.30), (.09, 9.34), (.06, top - .06), (.10, top - .04), (.10, top), (-.30, top)], 0)
+    st.sweep(path, [(0, 9.18), (.06, 9.20), (.10, 9.23), (.14, 9.26), (.14, 9.32), (.09, 9.36), (.06, top - .06), (.10, top - .04), (.10, top), (-.30, top)], 0)
     for i in range(16):                                             # a band of small lotus leaves under the coping
         u = -e + (i + .5) * 2 * e / 16
-        st.leaf(u, 8.85, math.pi / 2, .17, .075, -.031, PALE, .012, 0., 4)
-    st.wall(-e, 8.4, e, top, .30)
+        if abs(u) > 1.35:                                           # the crown of the arch stands between them
+            st.leaf(u, 9.02, math.pi / 2, .17, .075, -.031, PALE, .012, 0., 4)
+    st.wall(-e, 9.2, e, top, .30)
     # inside the recess: passage arch, carved wall over it, moulding at the springing
     n = len(st.v)
     low = st.bay(half - .02, VAULT - 4.1, 4.1, half + .45, 0, 7.45, recess, recess + .7, band=PALE)

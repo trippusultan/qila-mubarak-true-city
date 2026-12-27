@@ -78,7 +78,7 @@
 "Court of public audience, level",-0.20,-0.20,0.15,ok
 "Railed platform, level",0.30,0.30,0.25,ok
 "Hall of public audience, level",1.29,1.29,0.12,ok
-"Garden of the Rang Mahal, level",-1.05,-1.30,0.25,ok
+"Walks of the Rang Mahal garden, level",-1.05,-1.05,0.15,ok
 "Rang Mahal, level",0.20,0.22,0.12,ok
 "Khas Mahal, level",0.26,0.20,0.25,ok
 "Diwan-i-Khas, level",0.27,0.28,0.12,ok
@@ -93,8 +93,8 @@
 "Town, level",0.00,0.00,0.80,ok
 "Wall, west face at (-60, 170)",-3.40,-3.41,1.30,ok
 "Wall, west face at (-60, -170)",-3.40,-3.41,1.30,ok
-"Wall, south face at (300, -470)",-405.20,-405.21,1.30,ok
-"Wall, south face at (380, -470)",-405.20,-405.21,1.30,ok
+"Wall, south face at (300, -445)",-405.20,-405.21,1.30,ok
+"Wall, south face at (380, -445)",-405.20,-405.21,1.30,ok
 "Wall, river face at (560, -170)",484.60,484.90,1.30,ok
 "Wall, river face at (560, 180)",484.60,484.90,1.30,ok
 "Tips of the merlons, west",18.80,18.78,0.50,ok

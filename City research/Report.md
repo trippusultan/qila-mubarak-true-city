@@ -1,6 +1,6 @@
-# The Red Fort of about 1670: true layout, and what is wrong in the model
+# The Red Fort of about 1670: true layout, what was wrong in the model, and what was built
 
-Written 27 December 2026. Nothing in your .blend files has been moved or changed, and no human figure has been touched.
+Written 27 December 2026; the section *What was built* was added on 28 December. Your earlier .blend files have not been changed, and no human figure has been touched.
 
 ## The short version
 
@@ -129,6 +129,7 @@ The bay count (8 + 8) and the clear street width (8.2 m, true 7.9 m) are right. 
 | Great tank: 8 or 60 gaz | 47 × 48 m (60 gaz) | It still stands; the 8 is a slip |
 | Red pavilion: middle or north end of its garden | Middle | Waris, about 1656, over a plan made after 1750 |
 | Drum house height: 46 ft or 56 ft 6 in | Both | 14.1 m at the west edge, 17.0 m at the east parapet |
+| Length of Chandni Chowk: 1,520 gaz (1,234 m) | about 1,430 m from the royal square | The mosque at its west end still stands |
 | Length of the south street: 1630 ft on the 1912 plan | about 297 m | 1630 ft would end outside the fort; it must be a misprint |
 
 ## Checks
@@ -142,14 +143,24 @@ The bay count (8 + 8) and the clear street width (8.2 m, true 7.9 m) are right. 
 - **Self-check:** no two parts of the plan overlap by mistake and nothing falls outside the walls.
 - **Not checked by eye:** some later books (Marshall, Hearn, Fanshawe, Carr Stephen, the 1916 List) were read as scanned text only. The heights of the low arcades and of the lost courts are estimates. Today's ground is partly raised or silted, so 1670 ground levels are inferred where the table says so.
 
-## If you say yes: how I would build it
+## What was built
 
-1. **A new file**, with the true city as its own scene. Your present files stay as they are.
-2. **Your detailed buildings are reused**, placed as linked copies at their true positions and levels. Nothing is rebuilt that is already good.
-3. **New work:** true walls and towers, stepped ground, the river at its right level, the great square, streets and canals, the correct gardens and tanks, the missing courts and gates.
-4. **Unknown quarters** get simple courts, clearly tagged as supposition, so you can switch them off.
-5. **The bazaar** is corrected to the measured drawing.
-6. **People stay out of it.** The new scene would have no figures until you say otherwise.
+You said yes, so the corrected fort now exists as a new file, `Qila Mubarak - True City 1670.blend`. The comparison above describes the earlier model.
+
+**From the evidence (A and B):** the walls with their 21 towers, both gates with their courts, the ditch, the river wall and its terrace, the square with its two streets and street canals, the drum house, the court and hall of public audience, all palaces on the river, the baths, the Pearl Mosque, the great garden with its tank, channels and pavilions, and the stepped ground at the levels in the table. Your detailed buildings are reused there as linked copies.
+
+**The covered bazaar** follows the measured drawing: 93 m long, open octagon of 15 m, bays of 4.17 m, upper floor at 4.2 m, vault at 10.5 m, roof at 11.4 m.
+
+**Improvised in the style of the time (D, tagged as supposition):** the workshops, stables, kitchens, storehouses and guard yards; the courts and gardens of the women's quarter; the houses of the town; and small things such as carts, looms, awnings and flower beds. The view layer *Without suppositions* leaves these out.
+
+**The town** was not part of the first study. It is placed from the open street map, wherever a building of the time still stands or its site is known:
+
+- *Jami Masjid, Fatehpuri mosque, and the Delhi, Turkman, Ajmeri and Kashmiri Gates* stand at their real sites. So does the city's own Lahori Gate, which is gone.
+- *Chandni Chowk* is about 1,430 m long here, from the royal square to the Fatehpuri mosque. The texts give 1,520 gaz, which is 1,234 m. But the mosque still stands at the end of the street, about 1,575 m from the fort, so I followed the ground.
+- *The city wall* runs between those gates, but its exact line, its towers and the Kabul, Mori and Nigambodh Gates are approximate (C). The walls of Salimgarh served as the pattern.
+- *The river* comes down from the north-west, past the Kashmiri Gate and the Nigambodh Gate. Its course is likely (C). The fields, trees and villages on the far bank are improvised (D).
+
+**No people.** The new file has no human figures, because you asked me to leave them alone.
 
 ## Main sources
 

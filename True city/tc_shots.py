@@ -13,14 +13,14 @@ def shot(name, eye, aim, mm, ev=0., shape=16 / 9, f=8., level=True, **more):
 SHOTS = [
     shot('The whole fort from the south-west', (-330, -560, 330), (245, -10, 0), 30, level=False),
     shot('The palaces across the Yamuna', (700, 150, -7.0), (484, 60, 7), 38, -.9, 2.2),
-    shot('Lahori Gate from the town', (-128, 34, 1.7), (-22, 2, 15), 30),
+    shot('Lahori Gate from the royal square', (-84, 62, 1.7), (-30, 8, 9.5), 24, .15),
     shot('Covered bazaar', (21, -.5, 1.9), (62, .3, 4.6), 26, .7, f=5.6, focus=14),
     shot('Open court of the bazaar', (52.4, -5.2, 1.9), (61, 4.6, 5.4), 20, .9, f=5.6),
     shot('Great square and drum house', (118, -26, .7), (212, 3, 7), 28),
-    shot('South street with its canal', (157.5, -112, .75), (165, -300, 8), 26),
+    shot('South street with its canal', (157.5, -112, .75), (165, -300, 8), 26, .9),
     shot('Audience court and Diwan-i-Am', (296, -30, 1.4), (346, 0, 6), 28),
-    shot('Diwan-i-Am, the pillared hall', (345, 23, 3.0), (352, -6, 5.2), 26, .35, f=5.6),
-    shot('Rang Mahal over its garden tank', (392, -9, .7), (464, 1, 5), 30),
+    shot('Diwan-i-Am, the pillared hall', (349.4, 23.6, 2.9), (349.4, -6, 4.9), 29, .4, f=5.6),
+    shot('Rang Mahal over its garden tank', (396.6, -6, .95), (464, 1, 5), 30),
     shot('Rang Mahal, the lotus basin', (462.7, 0, 1.45), (480.1, 0, 2.15), 25, .15, f=5.6, focus=9),
     shot('Khas Mahal and the Stream of Paradise', (473.9, 26, 1.7), (473, 60, 3.6), 26, .1),
     shot('Diwan-i-Khas over its court', (432, 68, .8), (474, 88, 4.6), 30),
@@ -31,6 +31,9 @@ SHOTS = [
     shot('Shah Burj and the river terrace', (470.5, 268, 1.8), (473.5, 306, 6.5), 28),
     shot('Quarters south of the square', (118, -418, 88), (300, -190, 0), 32, level=False),
     shot('Wall walk', (1.2, -84, 17.1), (-2.4, -44, 17.1), 34, .2),
+    shot('Chandni Chowk and the Lahori Gate', (-262, 3.3, 1.65), (-60, -.5, 9), 32, .5),
+    shot('Jami Masjid over the roofs', (-70, -250, 78), (-480, -604, 6), 30, level=False),
+    shot('The throne balcony of the Diwan-i-Am', (346.2, 0, 2.9), (356, 0, 4.7), 24, .35, f=5.6),
 ]
 
 LAMPS = [                                                           # kind, x, y, a height in open air over the floor, size

@@ -3,10 +3,11 @@
 Every court, garden, street, tank or ditch is a zone: an outline, a level and a surface. Where zones overlap, the one with the
 higher rank wins. Neighbours meet exactly, and a step in level gets a vertical stone riser, so there are no gaps and nothing floats.
 
-zone(name, outline, z, mat, side='Agra', rank=1, part='', sure='C', holes=(), grid=0)
+zone(name, outline, z, mat, side='Agra', rank=1, part='', sure='C', holes=(), grid=0, water=None)
   outline  list of (x, y), any order, not closed. holes = outlines cut out of it.
   z        a level in metres, or a function of (x, y) for slopes and ramps. For anything that is not one flat plane give
            grid = spacing in metres of the extra points that follow the function.
+           water = level of the water on it: more points follow the edge of the water, or it would run in zigzags.
   mat      surface material: Flagstone, Agra, Paving, Makrana, Loam, Meadow, Alluvial silt, 'QM3 Watered soil', Delhi quartzite ...
   side     material of the risers below its edge.
 """
@@ -22,8 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tc_base as T                                                # noqa: E402
 
 
-def zone(name, outline, z, mat, side='Agra', rank=1, part='', sure='C', holes=(), grid=0):
-    return dict(name=name, outline=[tuple(p) for p in outline], z=z, mat=mat, side=side, rank=rank, part=part, sure=sure, holes=[list(h) for h in holes], grid=grid)
+def zone(name, outline, z, mat, side='Agra', rank=1, part='', sure='C', holes=(), grid=0, water=None):
+    return dict(name=name, outline=[tuple(p) for p in outline], z=z, mat=mat, side=side, rank=rank, part=part, sure=sure, holes=[list(h) for h in holes], grid=grid, water=water)
 
 
 def inside(p, ring):
@@ -32,6 +33,23 @@ def inside(p, ring):
         if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
             hit = not hit
     return hit
+
+
+def shoreline(z, x, y, step, water):
+    """Points at the edge of the water in the square of 2 x 2 steps that begins at x, y."""
+    if abs(z(x, y) - water) > 1.2:
+        return
+    for i in (0, 1):
+        for j in (0, 1):
+            p = x + i * step, y + j * step
+            for q in ((p[0] + step, p[1]), (p[0], p[1] + step)):
+                a, c, wet = p, q, z(*p) < water
+                if (z(*q) < water) == wet:
+                    continue
+                for _ in range(12):
+                    m = (a[0] + c[0]) / 2, (a[1] + c[1]) / 2
+                    a, c = (m, c) if (z(*m) < water) == wet else (a, m)
+                yield a
 
 
 def lay(b, zones, col='Ground'):
@@ -58,6 +76,8 @@ def lay(b, zones, col='Ground'):
                     p = (a * g + .013 * (c % 3), c * g + .011 * (a % 3))
                     if top(p) == i:
                         pts.append(p)
+                        if zn['water'] is not None:
+                            pts += [q for q in shoreline(zn['z'], *p, g / 2, zn['water']) if top(q) == i]
     # Measured from the middle of the fort, so single-precision points stay exact to a tenth of a millimetre.
     v, _e, f, _ov, _oe, of = delaunay_2d_cdt([Vector((x - 240, y)) for x, y in pts], [], faces, 0, 2e-4)
     v = [(p.x + 240, p.y) for p in v]

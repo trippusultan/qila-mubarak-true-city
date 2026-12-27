@@ -61,7 +61,7 @@ for name, (eye, target, lens) in m.VIEWS.items():
         continue
     cam = bpy.data.objects.new(name, bpy.data.cameras.new(name))
     s.collection.objects.link(cam)
-    cam.location, cam.data.lens, cam.data.clip_end = eye, lens, 5000
+    cam.location, cam.data.lens, cam.data.clip_end = eye, lens, 16000
     cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()
     s.camera, r.filepath = cam, os.path.join(out, name + '.jpg')
     t = time.time()

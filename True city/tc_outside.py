@@ -19,11 +19,13 @@ import numpy as np
 import tc_base as T
 import tc_reuse
 from tc_base import G, K, Matrix, P3, PART, Vector, extent, math, mid
-from tc_ground import zone
+from tc_ground import inside, zone
+from tc_walls import BEND, bank, heading, sweep, unit2
 
 Stone, around, kangura, rect = (P3[n] for n in 'Stone around kangura rect'.split())
-MATS = ('Dholpur', 'Agra', 'Ochre', 'Makrana', 'Lime', 'Slate', 'Teak', 'Rose quartzite', 'Flagstone', 'Gilt copper', 'Vines')
-RED, AGRA, PALE, WHITE, LIME, DARK, WOOD, ROSE, FLAG, COPPER, VINES = range(len(MATS))
+MATS = ('Dholpur', 'Agra', 'Ochre', 'Makrana', 'Lime', 'Slate', 'Teak', 'Rose quartzite', 'Flagstone', 'Gilt copper', 'Meadow', 'Loam', 'Canal',
+        'Kermes velvet', 'Jama6', 'Jama5', 'Jama1', 'Jama4')
+RED, AGRA, PALE, WHITE, LIME, DARK, WOOD, ROSE, FLAG, COPPER, TURF, SOIL, WATER, CLOTH = range(14)      # cloth: red, then cotton, blue, saffron, sand
 BED = -8.2                                                  # bed of the ditch, from the survey
 DITCH = 21.                                                         # its width
 THICK = 8 * G                                                       # outwork wall with the rooms in it; leaves 60.4 m clear, the taped 197 ft
@@ -605,7 +607,9 @@ def outworks(b):
     left.name = T.PREFIX + 'Outside gate leaf left'
     left.transform(Matrix.Diagonal((1, -1, 1, 1)))
     left.flip_normals()
-    b.meshes['Outside stair to the walk'] = stair()
+    st = b.meshes['Outside stair to the walk'] = stair()
+    st.transform(Matrix.Diagonal((1, -1, 1, 1)))                    # its carved side looks into the court
+    st.flip_normals()
     with b.unit('Outside corner kiosk') as k:
         k.kiosk(k.b, 0, 0, 0, 2.49)
     drawbridge(b)
@@ -704,14 +708,14 @@ def inner_hall():
             first = len(c.v)
             h = 1.65 * math.sqrt(.5)
             for q in (-1, 1):
-                c.quad((q * .72, 0, 0), (q * h, 0, 0), (q * h, 0, .42), (q * .72, 0, .42), slot=AGRA)
+                c.box((min(q * .72, q * h), 0, 0), (max(q * .72, q * h), .2, .42), AGRA)
             for i in range(7):                                      # stair to the rooms above
                 c.box((-.72, -.16 + i * .30, 0), (.72, 2.6, .21 * (i + 1)), FLAG)
             o = Opening(1.22, 2.30, .80, (-h, h, 3.62), sill=.42, lobes=7)
             arch(c, o, 0, -1, .34, LIME, PALE, PALE, .8, line=AGRA)
             c.sheet([o.ring(.34), o.ring(2.6)], LIME, True)
             cover(c, o, 2.6, DARK)
-            c.run([(0, 3.62), (-.05, 3.64), (-.08, 3.71), (-.08, 3.80), (-.03, 3.86), (0, 3.88)], -h, h, PALE)
+            c.run([(0, 3.62), (-.05, 3.64), (-.08, 3.71), (-.08, 3.80), (-.03, 3.86), (0, 3.88)], -h - .1, h + .1, PALE)
             arch(c, Opening(1.1, 5.35, .62, (-h, h, top), sill=4.30, lobes=7), 0, -1, .36, LIME, PALE, PALE, .7, back=LIME)
             c.quad((-h, 0, 3.88), (h, 0, 3.88), (h, 0, 4.30), (-h, 0, 4.30), slot=LIME)
             turned(c, first, s * 4.775, (A + B) / 2 + t * 2.475, math.atan2(-s, t))
@@ -767,6 +771,8 @@ def joins(b):
     c = Carving()
     block_roof(c, x1, half)
     c.quad((-12.8, x1, 10.6), (12.8, x1, 10.6), (12.8, x1, 12.45), (-12.8, x1, 12.45), slot=RED)       # over the roof of the bazaar
+    for x in (-12.8, 8.3):                                          # and beside its hall, which is narrower than the front
+        c.quad((x, x1, 5.), (x + 4.5, x1, 5.), (x + 4.5, x1, 10.6), (x, x1, 10.6), slot=RED)
     first = len(c.v)
     parapet(c, -12.8, 12.8, 26)
     court_eaves(c, -12.8, 12.8, 3.72, 20)
@@ -832,6 +838,107 @@ def pedestals(b):
 
 # ---------------------------------------------------------------- ground
 
+def box(x0, x1, y0, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def octo(x, y, r): return [(x + r * 1.0824 * math.cos((i + .5) * math.pi / 4), y + r * 1.0824 * math.sin((i + .5) * math.pi / 4)) for i in range(8)]
+
+
+LX0, LX1, LY0, LY1 = extent(PART['1a']['shape'])
+DX0, DX1, DY0, DY1 = extent(PART['23a']['shape'])
+FLOOR_D = PART['23a']['floor']
+
+
+# ---------------------------------------------------------------- the plan of the town
+# West of the fort lies the royal square with a garden on either side (Manucci), and from it Chandni Chowk runs west: 40 gaz wide, the canal
+# in its middle (texts of the time). South of the Delhi Gate the square of Sa'dullah Khan, from it Faiz Bazaar, 30 gaz wide, runs south and
+# the Khas Bazaar west to the Jami Masjid. The mosque stands where the map shows it, 770 m from the Lahori Gate.
+SQUARE_W = -112.                                                    # west side of the royal square, where Chandni Chowk begins
+CHOWK, CHOWK_END = 20 * G, -1541.                                   # half its width; west end, in front of the Fatehpuri mosque, whose site is known.
+                                                                    # The texts give 1520 gaz; on the ground it is longer
+POOL = -884.                                                        # the eight-sided square with the pool
+SOUTH_SQ = 55., 274., -600., -486.                                  # square of Sa'dullah Khan
+FAIZ, FAIZ_END = 15 * G, -1560.
+MASJID, TILT = (-480., -604.), math.radians(6.4)
+KHAS = (55., -550.4), (-398., -595.)                                # the Khas Bazaar, from the square to the stairs of the mosque
+FX = mid(PART['23a']['shape'])[0]
+GARDENS = [(-108., -37., 150., 318.), (-108., -37., -318., -150.)]
+WALL = T.C.WALL
+FAR_OFF = 9000.                                                     # where the plain ends, hidden by the haze
+FAR = -4.2                                                          # level of the plain on the far bank
+
+
+# The city wall, clockwise from the river south of the fort. The Delhi, Turkman, Ajmeri and Kashmiri Gates still stand and the site of the
+# Lahori Gate of the city is known (all from the open street map); the Kabul, Mori and Nigambodh Gates and the line between are approximate.
+CITY = [(462, -560), (470, -640), (484, -900), (486, -1400), (470, -1660), (-516, -1543), (-1385, -1143), (-1840, -560), (-1976, -80), (-1976, 90),
+        (-1950, 417), (-1508, 851), (-1005, 1139), (-712, 1212), (-390, 902), (-185, 742), (30, 676), (84, 628)]
+CITY_GATES = {'Delhi': (4, 211), 'Turkman': (5, 24), 'Ajmeri': (6, 24), 'Lahori': (8, 88), 'Kabul': (10, 24), 'Mori': (11, 24), 'Kashmiri': (12, 24), 'Nigambodh': (15, 24)}
+
+
+def segment(p, a, b):
+    a, b, p = Vector(a), Vector(b), Vector(p)
+    t = min(1, max(0, (p - a).dot(b - a) / (b - a).length_squared))
+    return (p - a - t * (b - a)).length
+
+
+def rect_gap(p, x0, x1, y0, y1):
+    """Distance from a point to a rectangle, 0 inside."""
+    return math.hypot(max(x0 - p[0], 0, p[0] - x1), max(y0 - p[1], 0, p[1] - y1))
+
+
+def open_ground(x, y):
+    """How far it is from here to the nearest thing that must stay free of houses: fort, ditch, squares, streets, mosques, river."""
+    p = x, y
+    fort = min(segment(p, a, c) for a, c in zip(WALL, WALL[1:] + WALL[:1]))
+    if inside(p, WALL):
+        return 0
+    out = [fort - 31, rect_gap(p, LX0, LX1, LY0, LY1) - 31, rect_gap(p, DX0, DX1, DY0, DY1) - 31,
+           rect_gap(p, SQUARE_W - 11, -30, -320, 320), rect_gap(p, CHOWK_END, SQUARE_W, -CHOWK - 11.5, CHOWK + 11.5),
+           rect_gap(p, SOUTH_SQ[0] - 11, SOUTH_SQ[1] + 11, SOUTH_SQ[2] - 11, -430), rect_gap(p, FX - FAIZ - 11.5, FX + FAIZ + 11.5, FAIZ_END, -600),
+           segment(p, *KHAS) - 20.5, math.dist(p, MASJID) - 112, math.dist(p, (POOL, 0)) - 62]
+    out += [math.dist(p, m[:2]) - m[3] for m in MOSQUES]
+    if not inside(p, CITY):
+        return 0
+    out.append(min(segment(p, a, c) for a, c in zip(CITY, CITY[1:])) - 13)
+    return max(0, min(out))
+
+
+MOSQUES = [(FX + 58, -655, 0, 34, 1.), (CHOWK_END - 34, 0, 0, 44, 1.45), (-330, 128, .05, 26, .72), (-655, -150, -.04, 28, .8), (-250, -345, .06, 24, .66), (-700, 210, .1, 26, .7), (-95, 470, -.12, 27, .75), (330, -720, .08, 24, .66)]
+
+
+GX0, GX1, GY0, GY1 = extent(PART['1']['shape'])
+SX0, SX1, SY0, SY1 = extent(PART['23']['shape'])
+STREET = .15                                                        # road of the covered bazaar, where the hall floor ends
+ZONES = [
+    zone('Lahori outwork, court', box(LX0 + 1, -1., LY0 + 1, LY1 - 1), PART['1a']['floor'], 'Flagstone', rank=3, part='1a', sure='A'),
+    zone('Delhi outwork, court', box(DX0 + 1, DX1 - 1, DY0 + 1, -403.), FLOOR_D, 'Flagstone', rank=3, part='23a', sure='A'),
+    zone('Lahori Gate, rooms behind it', box(4., GX1 - .3, GY0 + .4, GY1 - .4), 0., 'Flagstone', rank=3, part='1', sure='A'),
+    zone('Lahori Gate, floor of the inner hall', box(8.6, GX1, -7.95, 7.95), lambda x, y: .036 + (STREET - .036) * (x - 8.6) / (GX1 - 8.6), 'Flagstone', rank=4, part='1', sure='A'),
+    zone('Delhi Gate, floor', box(SX0 + 1.5, SX1 - .5, -403., SY1), PART['23']['floor'], 'Flagstone', rank=3, part='23', sure='A'),
+    # the town and the country beyond what tc_walls.py lays out
+    zone('Outside ground', [(-FAR_OFF, -FAR_OFF), (505, -FAR_OFF), (505, -900), (-900, -900), (-900, 1100), *BEND, (-1500, FAR_OFF), (-FAR_OFF, FAR_OFF)], 0., 'Loam', 'Loam', -1.5, 'Town', 'C'),
+    zone('Outside plain', [(1400, -FAR_OFF), (FAR_OFF, -FAR_OFF), (FAR_OFF, FAR_OFF), (-675, FAR_OFF), (-675, 3000), (1400, 3000)], FAR, 'Loam', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside banks, south', box(505, 1400, -3000, -900), bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=16, water=-9.6),
+    zone('Outside banks, north', [*BEND[::-1], (1400, 1100), (1400, 3000)], bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=20, water=-9.6),
+    zone('Outside river bed, south', box(505, 1090, -FAR_OFF, -3000), -11.8, 'Alluvial silt', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside plain, south', box(1090, 1400, -FAR_OFF, -3000), FAR, 'Loam', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside river bed, north', box(-1500, -675, 3000, FAR_OFF), -11.8, 'Alluvial silt', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside way to the Lahori Gate', [(-29, 65.7), (-21, 65.7), (-21, 79), (-92, 79), (-92, 4), (SQUARE_W, 4), (SQUARE_W, -4), (-84, -4), (-84, 71), (-29, 71)], 0., 'Flagstone', rank=2, part='Town', sure='D'),
+    zone('Outside way to the Delhi Gate', [(104.1, -433), (104.1, -425), (88, -425), (88, -540), (FX - 4, -540), (FX - 4, SOUTH_SQ[2]), (FX + 4, SOUTH_SQ[2]), (FX + 4, -532), (96, -532), (96, -433)], 0., 'Flagstone', rank=2, part='Town', sure='D'),
+    zone('Chandni Chowk, footways', box(CHOWK_END, SQUARE_W, -4.1, 4.1), .02, 'Flagstone', rank=2, part='Town', sure='C'),
+    zone('Chandni Chowk, kerb', box(CHOWK_END - .8, SQUARE_W, -2 * G - .8, 2 * G + .8), .15, 'Flagstone', rank=3, part='Town', sure='C'),
+    zone('Chandni Chowk, canal', box(CHOWK_END, SQUARE_W + 6, -2 * G, 2 * G), -1.1, 'Flagstone', rank=4, part='Town', sure='B'),
+    zone('Chandni Chowk, pool', octo(POOL, 0, 15.), -1.4, 'Flagstone', rank=5, part='Town', sure='C'),
+    zone('Chandni Chowk, kerb of the pool', octo(POOL, 0, 16.6), .15, 'Flagstone', rank=3, part='Town', sure='C'),
+    zone('Chandni Chowk, paving round the pool', octo(POOL, 0, 22.), .02, 'Flagstone', rank=2.5, part='Town', sure='D'),
+    zone('Royal square, basin', octo(SQUARE_W + 10, 0, 5.), -1.2, 'Flagstone', rank=5, part='Town', sure='D'),
+    zone('Royal square, kerb of the basin', octo(SQUARE_W + 10, 0, 5.8), .15, 'Flagstone', rank=3.5, part='Town', sure='D'),
+]
+for n, (x0, x1, y0, y1) in enumerate(GARDENS):
+    m = mid(box(x0, x1, y0, y1))
+    ZONES += [zone(f'Garden on the ditch {n}', box(x0, x1, y0, y1), 0., 'Flagstone', rank=1.5, part='Town', sure='D'),
+              zone(f'Garden on the ditch {n}, kerb of the tank', octo(*m, 9.8), .15, 'Flagstone', rank=3, part='Town', sure='D'),
+              zone(f'Garden on the ditch {n}, tank', octo(*m, 9.), -1.1, 'Flagstone', rank=5, part='Town', sure='D')]
 def ring(x0, x1, y0, y1, r, corners):
     """A rectangle grown by r on all sides, with round corners where corners says so (order: SW, SE, NE, NW)."""
     out = []
@@ -841,20 +948,789 @@ def ring(x0, x1, y0, y1, r, corners):
     return out
 
 
-def box(x0, x1, y0, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-
-
-LX0, LX1, LY0, LY1 = extent(PART['1a']['shape'])
-DX0, DX1, DY0, DY1 = extent(PART['23a']['shape'])
-FLOOR_D = PART['23a']['floor']
-ZONES = [
-    zone('Lahori outwork, court', box(LX0 + 1, -1.0, LY0 + 1, LY1 - 1), PART['1a']['floor'], 'Flagstone', rank=3, part='1a', sure='A'),
-    zone('Delhi outwork, court', box(DX0 + 1, DX1 - 1, DY0 + 1, -403.0), FLOOR_D, 'Flagstone', rank=3, part='23a', sure='A'),
-]
 if PREVIEW:                                                         # the ditch belongs to tc_walls.py; a plain one to look at this module alone
     ZONES += [zone('Ditch W', [(-3.4, LY0 - DITCH), *ring(LX0, LX1, LY0, LY1, DITCH, (1, 0, 0, 0))[:9], *ring(LX0, LX1, LY0, LY1, DITCH, (0, 0, 0, 1))[3:], (-3.4, LY1 + DITCH)], BED, 'Alluvial silt', 'Delhi quartzite'),
               zone('Ditch S', [*ring(DX0, DX1, DY0, DY1, DITCH, (1, 1, 0, 0))[:18], (DX1 + DITCH, -405.2), (DX0 - DITCH, -405.2)], BED, 'Alluvial silt', 'Delhi quartzite')]
 
+
+# ---------------------------------------------------------------- shapes of the town
+
+def shop_row(seed, wall, trim, upper, lobes):
+    """Ten shops of five gaz: a platform along the street, an arcade with its terrace, and rooms set back above. The front looks to -y."""
+    c, rng, n, B = Carving(), random.Random(seed), 10, 5 * G
+    L, P = n * B, .81                                               # the platform is one gaz high
+    c.run([(-1.75, -.3), (-1.75, .26), (-1.35, .26), (-1.35, .52), (-1.0, .52), (-1.0, .70), (-1.05, .72), (-1.05, P), (3.3, P)], -L / 2, L / 2, FLAG)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * B
+        o = Opening(3.05, P + 2.2, 1.02, (x - B / 2, x + B / 2, 4.95), x=x, sill=P, lobes=lobes, steps=3)
+        c.sheet([o.edge(0), o.edge(0, .12), o.edge(.05, .15)], trim)
+        c.sheet([o.edge(.05, .15), o.ring(.05, .17)], wall)
+        c.sheet([o.ring(.05, .17), o.ring(-.01, .15), o.ring(-.01, .03), o.ring(.04)], trim)
+        c.sheet([o.ring(.04), o.ring(.55)], wall)
+        c.quad((x - 1.52, .55, P), (x - B / 2, 3.3, P), (x - B / 2, 3.3, 5), (x - 1.52, .55, 5), slot=wall)
+        c.quad((x + 1.52, .55, P), (x + B / 2, 3.3, P), (x + B / 2, 3.3, 5), (x + 1.52, .55, 5), slot=wall)
+        shut = rng.random()
+        c.quad((x - B / 2, 3.3, P), (x + B / 2, 3.3, P), (x + B / 2, 3.3, 4.95), (x - B / 2, 3.3, 4.95), slot=wall)
+        c.quad((x - 1.3, 3.27, P), (x + 1.3, 3.27, P), (x + 1.3, 3.27, P + 2.5), (x - 1.3, 3.27, P + 2.5), slot=WOOD if shut < .3 else DARK)
+        for q in (-1.42, 1.42):
+            c.box((x + q - .11, 3.10, P), (x + q + .11, 3.30, P + 2.72), WOOD)
+        c.box((x - 1.6, 3.10, P + 2.52), (x + 1.6, 3.30, P + 2.74), WOOD)
+        if shut >= .3:
+            for q in (-1, 1):                                       # shutters folded back against the side walls
+                c.box((x + q * 1.36 - .04, 2.2, P + .02), (x + q * 1.36 + .04, 3.1, P + 2.48), WOOD)
+            for z in (P + .55, P + 1.15, P + 1.7):                  # shelves with goods
+                c.box((x - 1.28, 2.95, z), (x + 1.28, 3.26, z + .05), WOOD)
+                for k in range(3):
+                    q = x - .95 + k * .92 + rng.uniform(-.1, .1)
+                    c.box((q - .3, 2.98, z + .05), (q + .3, 3.24, z + rng.uniform(.2, .42)), rng.choice((CLOTH, CLOTH + 1, CLOTH + 2, CLOTH + 3, PALE)))
+        for q in (-B / 2, -B / 4, B / 4):
+            c.prism([(.05, 4.28), (-.12, 4.32), (-.22, 4.46), (-.50, 4.60), (-.72, 4.70), (-.76, 4.86), (.05, 5.06)], x + q - .07, x + q + .07, trim)
+    c.quad((-L / 2, .3, 4.97), (L / 2, .3, 4.97), (L / 2, 3.3, 4.97), (-L / 2, 3.3, 4.97), slot=wall)
+    c.run([(.0, 4.95), (-.05, 5.02), (-1.12, 4.76), (-1.15, 4.78), (-1.15, 4.85), (-.02, 5.24), (0, 5.32), (0, 5.42), (-.05, 5.44), (-.05, 5.54), (0, 5.56), (0, 6.12), (-.05, 6.14), (-.05, 6.24), (0, 6.28), (.24, 6.28), (.24, 5.40)], -L / 2, L / 2, trim if trim != WHITE else wall)
+    c.quad((-L / 2, .2, 5.42), (L / 2, .2, 5.42), (L / 2, 2.9, 5.42), (-L / 2, 2.9, 5.42), slot=LIME)
+    top = 8.95
+    for i in range(n):
+        x, Y = (i - (n - 1) / 2) * B, 2.8
+        o = Opening(1.42, 7.35, .62, (x - B / 2, x + B / 2, top), x=x, sill=5.42, lobes=5 if lobes else 7, steps=3)
+        c.sheet([o.edge(Y), o.ring(Y, .20)], upper)
+        c.sheet([o.ring(Y, .20), o.ring(Y - .05, .18), o.ring(Y - .05, .03), o.ring(Y)], trim)
+        c.sheet([o.ring(Y), o.ring(Y + .28)], upper)
+        cover(c, o, Y + .28, WOOD if rng.random() < .55 else DARK)
+        for q in (-1, 1):                                           # small shuttered windows beside the door
+            a = x + q * 1.38
+            c.quad((a - .27, Y - .02, 6.35), (a + .27, Y - .02, 6.35), (a + .27, Y - .02, 7.5), (a - .27, Y - .02, 7.5), slot=WOOD if rng.random() < .6 else DARK)
+            c.prism([(Y, 7.56), (Y - .30, 7.50), (Y - .30, 7.55), (Y, 7.74)], a - .40, a + .40, trim)
+    Y = 2.8
+    c.run([(Y, top - .55), (Y - .72, top - .74), (Y - .75, top - .72), (Y - .75, top - .66), (Y - .02, top - .34), (Y, top - .3), (Y, top + .1), (Y - .06, top + .13), (Y - .06, top + .24), (Y, top + .28), (Y, top + .85), (Y - .05, top + .88), (Y - .05, top + .97), (Y + .24, top + .97), (Y + .24, top + .05)], -L / 2, L / 2, trim if trim != WHITE else upper)
+    c.quad((-L / 2, Y + .2, top + .08), (L / 2, Y + .2, top + .08), (L / 2, 10, top + .08), (-L / 2, 10, top + .08), slot=LIME)
+    c.box((-L / 2, 9.7, 0), (L / 2, 10, top + .9), upper, True)
+    for i in range(round(L / 3.7)):                                 # towards the lane behind: back doors, windows with shutters
+        x = (i + .5) * 3.7 - L / 2
+        if i % 2:
+            c.box((x - .62, 9.98, -.3), (x + .62, 10.03, 2.35), trim)
+            c.box((x - .48, 9.98, -.3), (x + .48, 10.05, 2.2), WOOD)
+        else:
+            c.box((x - .45, 9.98, 2.2), (x + .45, 10.03, 3.1), DARK)
+        c.box((x - .55, 9.98, 5.95), (x + .55, 10.04, 7.45), trim)
+        c.box((x - .42, 9.98, 6.05), (x + .42, 10.06, 7.35), WOOD if rng.random() < .7 else DARK)
+        c.prism([(9.98, 7.5), (9.98, 7.7), (10.35, 7.56), (10.35, 7.5)], x - .62, x + .62, trim)
+    for z in (4.95, top - .05):
+        c.box((-L / 2, 9.98, z), (L / 2, 10.09, z + .16), trim)
+    for s in (-1, 1):
+        a, e = sorted((s * (L / 2 - .02), s * (L / 2 + .04)))
+        for y, z, h in ((5.0, 6.05, 1.3), (7.6, 6.05, 1.3), (6.3, 1.9, 1.0)):
+            c.box((a, y - .5, z - .1), (e, y + .5, z + h + .1), trim)
+            c.box((a - .02 * (s < 0), y - .38, z), (e + .02 * (s > 0), y + .38, z + h), WOOD)
+        for y0, y1, z in ((0, 2.8, 5.45), (2.8, 9.9, top + .9)):
+            c.quad((s * L / 2, y0, -.3), (s * L / 2, y1, -.3), (s * L / 2, y1, z), (s * L / 2, y0, z), slot=upper)
+    return c.done(f'shop row {seed}')
+
+
+def corner_house():
+    """A square house of two storeys at the mouth of a street, with an arch on every side. A kiosk stands on its roof."""
+    c, h = Carving(), 5.0
+    for i in range(4):
+        first = len(c.v)
+        o = Opening(4.4, 2.9, 1.75, (-h, h, 6.0), sill=.0)
+        arch(c, o, -h, -1, 1.3, line=WHITE, back=LIME)
+        c.quad((-.75, -h + 1.27, 0), (.75, -h + 1.27, 0), (.75, -h + 1.27, 2.5), (-.75, -h + 1.27, 2.5), slot=WOOD)
+        for s in (-1, 1):
+            c.rosette(s * 2.6, -h - .05 + .1, 4.75, .32, -1)
+        c.run([(-h, 6.0), (-h - .08, 6.03), (-h - .13, 6.14), (-h - .13, 6.28), (-h - .04, 6.36), (-h, 6.4)], -h - .1, h + .1, PALE)
+        for x in (-3.2, 0, 3.2):
+            arch(c, Opening(1.7, 8.0, .9, (x - (1.8 if x else 1.4), x + (1.8 if x else 1.4), 9.3), x=x, sill=6.4, lobes=7), -h, -1, .5, back=LIME, fine=False)
+        c.run([(-h, 9.3), (-h - 1.0, 9.08), (-h - 1.04, 9.1), (-h - 1.04, 9.18), (-h, 9.6), (-h, 9.9), (-h - .07, 9.93), (-h - .07, 10.05), (-h, 10.1), (-h, 10.75), (-h - .06, 10.78), (-h - .06, 10.9), (-h + .3, 10.9), (-h + .3, 10.0)], -h - .3, h + .3, AGRA)
+        for x in (-4.2, -1.5, 1.5, 4.2):
+            c.prism([(-h - e, z + 1.18) for e, z in BRACKET], x - .09, x + .09, PALE)
+        c.move(first, Matrix.Rotation(i * QUARTER, 4, 'Z'))
+    c.box((-h, -h, 9.8), (h, h, 10.0), FLAG, True)
+    return c.done('corner house')
+
+
+def house(c, rng, x0, y0, w, d, near, level=0.):
+    """A house round a court, its street side at y0 (looking to -y). near adds the doorway, windows with hoods and an oriel."""
+    wall = rng.choice((LIME, LIME, LIME, LIME, PALE, PALE, SOIL, SOIL, RED))
+    front, side, back = rng.uniform(6.2, 8.8), rng.uniform(3.8, 7.5), rng.uniform(3.8, 8.4)
+    t, m = rng.uniform(.27, .36), .28
+    depth, wing = d * t, w * rng.uniform(.24, .32)
+    for i, (ax, bx, ay, by, h) in enumerate(((0, w, 0, depth, front), (0, w, d - d * t, d, back), (0, wing, depth, d - d * t, side), (w - wing, w, depth, d - d * t, side - rng.uniform(0, 1.8)))):
+        ax, bx, ay, by = x0 + ax, x0 + bx, y0 + ay, y0 + by
+        def ring(e, z): return [(ax + e, ay + e, level + z), (bx - e, ay + e, level + z), (bx - e, by - e, level + z), (ax + e, by - e, level + z)]
+        c.loft([ring(0, -.4), ring(0, h + .95), ring(m, h + .95), ring(m, h)], wall, flat=True, caps=(False, False))
+        c.loft([ring(m, h)], LIME, caps=(True, False))
+        if near and i < 2 and h > 5:                                # a line of eaves under the parapet
+            c.prism([(ay - .55, level + h - .22), (ay - .55, level + h - .14), (ay, level + h + .16), (ay, level + h - .02)], ax - .1, bx + .1, AGRA)
+    if not near:                                                    # seen from afar: only dark openings and a room on the roof
+        for i in range(3):
+            q, z = x0 + w * (i + rng.uniform(.35, .65)) / 3, level + front - rng.uniform(2.3, 3.0)
+            for u, z0, z1 in ((.45, z, z + 1.3), (.5 if i != 1 else .8, level - .1, level + (1.9 if i != 1 else 2.5))):
+                if rng.random() < .85:
+                    c.quad((q - u, y0 - .04, z0), (q + u, y0 - .04, z0), (q + u, y0 - .04, z1), (q - u, y0 - .04, z1), slot=DARK if rng.random() < .5 else WOOD)
+        if rng.random() < .55:
+            q, y, z = x0 + rng.choice((.08, .55)) * w, y0 + d - depth * .92, level + back
+            c.loft([[(q, y, h), (q + w * .33, y, h), (q + w * .33, y + depth * .8, h), (q, y + depth * .8, h)] for h in (z, z + 2.7)], wall, flat=True, caps=(False, True))
+        return
+    x = x0 + w * rng.uniform(.3, .7)
+    o = Opening(2.1, level + 2.0, 1.0, (x - 1.75, x + 1.75, level + 3.75), x=x, sill=level, lobes=7)
+    c.sheet([o.edge(y0 - .02), o.edge(y0 - .16), o.edge(y0 - .16, .16), o.ring(y0 - .10, .12), o.ring(y0 - .10)], AGRA)
+    c.sheet([o.ring(y0 - .10), o.ring(y0 + .5)], PALE)
+    cover(c, o, y0 + .5, WOOD)
+    n = max(2, round(w / 3.2))
+    for i in range(n):
+        q = x0 + (i + .5) * w / n
+        for z in ((1.7, 4.75) if abs(q - x) > 2.6 else (4.75,)):
+            if rng.random() < .85:
+                c.quad((q - .42, y0 - .02, level + z), (q + .42, y0 - .02, level + z), (q + .42, y0 - .02, level + z + 1.25), (q - .42, y0 - .02, level + z + 1.25), slot=WOOD if rng.random() < .6 else DARK)
+                c.prism([(y0, level + z + 1.32), (y0 - .42, level + z + 1.22), (y0 - .42, level + z + 1.28), (y0, level + z + 1.55)], q - .6, q + .6, AGRA)
+    if rng.random() < .6:                                           # an oriel over the door
+        c.loft([[(x - e, y0 - f, level + z), (x + e, y0 - f, level + z), (x + e, y0, level + z), (x - e, y0, level + z)] for e, f, z in
+                ((.5, .05, 3.8), (.9, .75, 4.3), (.95, .8, 4.4), (.85, .72, 4.45), (.85, .72, 5.2), (.80, .68, 5.25), (.80, .68, 6.2), (1.2, 1.12, 6.18), (1.2, 1.12, 6.26), (.7, .45, 6.75), (.1, .02, 6.95))], WOOD if wall == LIME else wall)
+    for i in range(3):                                              # openings of the rooms towards the court
+        q = x0 + wing + (i + .5) * (w - 2 * wing) / 3
+        c.quad((q - .8, y0 + d - d * t - .02, level), (q + .8, y0 + d - d * t - .02, level), (q + .8, y0 + d - d * t - .02, level + 2.6), (q - .8, y0 + d - d * t - .02, level + 2.6), slot=DARK)
+
+
+def quarter(seed, w, d, cols, rows):
+    """A block of houses back to back with narrow lanes, in one shape: this is what most of the town is made of."""
+    c, rng = Carving(), random.Random(seed)
+    for r in range(rows):
+        x = -w / 2
+        cells = [rng.uniform(.8, 1.25) for _ in range(cols)]
+        for q in cells:
+            cw = q / sum(cells) * w
+            if rng.random() < .94:
+                house(c, rng, x + rng.uniform(.2, .9), -d / 2 + r * d / rows + rng.uniform(.2, 1.6), cw - rng.uniform(1., 2.4), d / rows - rng.uniform(1.8, 3.6), False)
+            x += cw
+    return c.done(f'quarter {seed}')
+
+
+def small_mosque():
+    """A neighbourhood mosque: hall with three domes and a court in front. Its front looks to +x (away from Mecca)."""
+    c = Carving()
+    c.box((-15, -15, -.3), (17, 15, 1.2), AGRA, True)
+    for i in range(4):
+        c.box((17, -3.5, -.3), (17 + .45 * (4 - i), 3.5, .3 * i), FLAG)
+    for s in (-1, 1):                                               # wall round the court
+        c.box((-6, min(s * 14.4, s * 15), 1.2), (17, max(s * 14.4, s * 15), 3.6), RED, True)
+        c.box((16.4, min(s * 3, s * 15), 1.2), (17, max(s * 3, s * 15), 3.6), RED, True)
+        c.box((15.8, min(s * 2.6, s * 4), 1.2), (17.4, max(s * 2.6, s * 4), 5.6), AGRA, True)
+    c.box((-15, -13, 1.2), (-6.2, 13, 8.6), RED, True)
+    for x, wide, spring, rise, top in ((0, 5.2, 5.4, 2.7, 9.8), (-8.6, 4.2, 4.6, 1.9, 8.2), (8.6, 4.2, 4.6, 1.9, 8.2)):
+        first, h = len(c.v), 4.0 if x == 0 else 4.3
+        o = Opening(wide, spring, rise, (-h, h, top), sill=1.2, lobes=0 if x == 0 else 9)
+        arch(c, o, 0, -1, 1.6, line=WHITE, soffit=LIME, back=DARK, fine=False)
+        c.move(first, Matrix.Translation((-5.4 if x == 0 else -6.0, x, 0)) @ Matrix.Rotation(QUARTER, 4, 'Z'))
+    c.box((-7, -4.0, 1.2), (-5.42, 4.0, 10.9), RED, True)
+    for i in range(16):
+        first = len(c.v)
+        c.merlon(0, 0, 1.5, 1.0, -.2, .1)
+        c.move(first, Matrix.Translation((-6.3, (i - 7.5) * 1.62, 8.6 if abs(i - 7.5) > 2.6 else 10.9)) @ Matrix.Rotation(QUARTER, 4, 'Z'))
+    dome(c, (-10.8, 0, 8.6), 3.6), dome(c, (-10.8, 8.4, 8.6), 2.75), dome(c, (-10.8, -8.4, 8.6), 2.75)
+    for s in (-1, 1):
+        c.turn([(1.15, 0), (1.05, 1.5), (.85, 11.5), (1.25, 11.9), (1.25, 12.3), (.8, 12.4), (.72, 16.0), (1.05, 16.3), (.8, 16.5), (.85, 17.0), (.6, 17.8), (.1, 18.4), (.02, 19.3)], (-6.2, s * 13.2, 0), RED, 12)
+    return c.done('small mosque')
+
+
+DOME = [(.94, 0), (.94, .42), (1.0, .46), (.95, .54), (1.0, .72), (1.045, .95), (1.04, 1.18), (.98, 1.42), (.86, 1.65), (.68, 1.85), (.46, 2.02), (.24, 2.15), (.10, 2.24), (.03, 2.34)]
+
+
+def dome(c, at, r, stripes=0):
+    """A bulbous dome of white marble with its drum; stripes = thin lines of black marble."""
+    if not stripes:
+        c.turn([(q * r, h * r) for q, h in DOME], at, WHITE, 32)
+    for k in range(stripes):
+        a0, da = k * math.tau / stripes, math.tau / stripes
+        def strip(u, v, slot, e=0.):
+            c.sheet([[(at[0] + (q * r + e) * math.cos(a), at[1] + (q * r + e) * math.sin(a), at[2] + h * r) for a in (a0 + da * (u + (v - u) * i / 2) for i in range(3))] for q, h in DOME], slot)
+        strip(0, .86, WHITE)
+        strip(.86, 1, DARK)
+    top = at[2] + 2.2 * r
+    c.turn([(.26 * r, 0), (.30 * r, .06 * r), (.16 * r, .12 * r), (.06 * r, .2 * r)], (at[0], at[1], top), WHITE, 16)
+    c.turn([(.05 * r, .18 * r), (.13 * r, .27 * r), (.05 * r, .36 * r), (.09 * r, .44 * r), (.03 * r, .52 * r), (.05 * r, .60 * r), (.004, .85 * r)], (at[0], at[1], top), COPPER, 10)
+
+
+def masjid():
+    """The Jami Masjid of 1650 to 1656: court on a hill, three striped domes, two striped minarets. Its front looks to +x (east)."""
+    hill = 9.0
+    c = Carving()
+    def ring(e, z, hx=64., hy=63.5): return [(-hx - e, -hy - e, z), (hx + e, -hy - e, z), (hx + e, hy + e, z), (-hx - e, hy + e, z)]
+    c.loft([ring(e, z) for e, z in ((1.5, -.4), (1.1, 1.2), (.7, 1.4), (.1, hill - .9))], AGRA, flat=True)
+    c.loft([ring(e, z) for e, z in ((.1, hill - .9), (.4, hill - .7), (.4, hill - .4), (.05, hill - .3), (0, hill))], PALE, caps=(False, False))
+    c.loft([ring(-.05, hill - .02), ring(-.5, hill)], FLAG, flat=True, caps=(False, True))
+    for side in range(4):                                           # blind arches round the hill
+        first, L = len(c.v), (64., 63.5)[side % 2] * 2 - 6
+        for i in range(20):
+            x = (i + .5) * L / 20 - L / 2
+            if abs(x) > (17 if side != 3 else 0):
+                c.sheet([[(x + u, y, z) for u, z in ((-2.1, 1.6), (-2.1, 5.0), (-1.4, 6.1), (0, 6.9), (1.4, 6.1), (2.1, 5.0), (2.1, 1.6))] for y in (-.75, -.70)], PALE)
+                c.sheet([[(x + u, -.70, z) for u, z in ((-1.7, 1.6), (-1.7, 4.9), (-1.1, 5.8), (0, 6.5), (1.1, 5.8), (1.7, 4.9), (1.7, 1.6))], [(x + u, -.70, 1.6) for u in (-1.7, -1.7, -1.1, 0, 1.1, 1.7, 1.7)]], RED)
+        c.move(first, Matrix.Rotation(side * QUARTER, 4, 'Z') @ Matrix.Translation((0, -(63.5, 64.)[side % 2], 0)))
+    for x, y, r, wide, n in ((64, 0, QUARTER, 21., 35), (0, 63.5, math.pi, 15., 39), (0, -63.5, 0, 15., 33)):      # three great stairs, narrowing upwards
+        for i in range(0, n, 2):
+            k = 1 - i / n
+            first = len(c.v)
+            c.loft([[(-wide + 5 * (1 - k), -15 * k, z), (wide - 5 * (1 - k), -15 * k, z), (wide - 5 * (1 - k), 0, z), (-wide + 5 * (1 - k), 0, z)] for z in (hill * i / n - .3, hill * min(1, (i + 2) / n))], FLAG, caps=(False, True))
+            c.move(first, Matrix.Translation((x, y, 0)) @ Matrix.Rotation(r, 4, 'Z'))
+    # the prayer hall: 61 by 27.5 m on a plinth, a tall gate in the middle, five cusped arches on either side
+    X, F, H = -34.5, hill + 1.4, hill + 1.4 + 12.2                  # its front, floor and roof
+    c.box((-63.5, -31.5, hill - .1), (X + 4, 31.5, F), AGRA, True)
+    c.box((-62, -30.5, F), (X - 4.4, 30.5, H + 1.2), RED, True)
+    for s in (-1, 1):
+        for i in range(5):
+            y, first = s * (9.3 + 4.13 * (i + .5)), len(c.v)
+            o = Opening(3.05, F + 6.2, 1.55, (-2.065, 2.065, F + 9.3), sill=F, lobes=7, steps=3)
+            arch(c, o, 0, -1, 1.1, WHITE, RED, WHITE, 1., line=RED, soffit=LIME, fine=False)
+            c.quad((-2.065, 0, F + 9.3), (2.065, 0, F + 9.3), (2.065, 0, H - .4), (-2.065, 0, H - .4), slot=RED)
+            c.quad((-1.6, -.03, F + 9.75), (1.6, -.03, F + 9.75), (1.6, -.03, F + 10.95), (-1.6, -.03, F + 10.95), slot=WHITE)
+            c.quad((-2.065, 4.3, F), (2.065, 4.3, F), (2.065, 4.3, H), (-2.065, 4.3, H), slot=LIME)
+            c.turn([(2.0, 0), (1.9, .9), (1.4, 1.5), (0, 1.8)], (0, 2.6, H - .5), LIME, 8)
+            c.move(first, Matrix.Translation((X, y, 0)) @ Matrix.Rotation(QUARTER, 4, 'Z'))
+    first = len(c.v)
+    c.run([(0, H - .4), (-1.3, H - .75), (-1.35, H - .72), (-1.35, H - .6), (0, H), (0, H + .3), (-.08, H + .35), (-.08, H + .5), (0, H + .55), (0, H + 1.1), (4.5, H + 1.1)], -30.5, 30.5, RED)
+    for i in range(38):
+        if abs(i - 18.5) > 6:
+            c.merlon((i - 18.5) * 1.6, H + 1.05, 1.5, 1.35, 0, .35, WHITE)
+    c.box((-9.3, -1.6, F), (-5.6, 4.6, F + 19.6), RED, True)
+    c.box((5.6, -1.6, F), (9.3, 4.6, F + 19.6), RED, True)
+    c.box((-5.7, .4, F + 14.6), (5.7, 4.6, F + 19.6), RED, True)
+    o = Opening(10.2, F + 8.4, 5.6, (-7.4, 7.4, F + 17.0), sill=F)
+    arch(c, o, -1.62, -1, 1.4, RED, WHITE, WHITE, 1.8, line=DARK, soffit=LIME, fine=False)
+    recess_vault(c, [(-5.1, -.22, 0), (-3.4, 3.0, 0), (3.4, 3.0, 0), (5.1, -.22, 0)], F + 8.4, 5.6, LIME, 8, 8, .06)
+    for s in (-1, 1):
+        c.quad((s * 5.1, -.22, F), (s * 3.4, 3.0, F), (s * 3.4, 3.0, F + 8.4), (s * 5.1, -.22, F + 8.4), slot=WHITE)
+        c.turn([(.62, 0), (.55, 1.), (.55, 18.6), (.8, 18.9), (.8, 19.3), (.5, 19.4), (.45, 21.6), (.7, 21.9), (.62, 22.5), (.3, 23.2), (.03, 24.2)], (s * 9.3, -1.6, F), WHITE, 10)
+    arch(c, Opening(4.2, F + 4.6, 2.1, (-3.4, 3.4, F + 8.4), sill=F), 3.0, -1, .6, WHITE, RED, WHITE, 1.2, back=DARK, fine=False)
+    c.frame(9.3, F, F + 19.6, 1.9, -1.62, -1, ((0, .0), (0, .1), (.12, .1), (.12, .03), (.2, .03), (.2, .09), (.8, .09), (.8, .03), (.9, .1), (1, 0)), WHITE)
+    for i in range(9):
+        c.merlon((i - 4) * 2.05, F + 19.55, 1.95, 1.5, -1.5, -1.1, WHITE)
+    c.move(first, Matrix.Translation((X, 0, 0)) @ Matrix.Rotation(QUARTER, 4, 'Z'))
+    c.quad((-34, -8, hill + .03), (-19, -8, hill + .03), (-19, 8, hill + .03), (-34, 8, hill + .03), slot=FLAG)
+    c.loft([[(x, y, z) for x, y in ((2 - e, -7.5 - e), (17 + e, -7.5 - e), (17 + e, 7.5 + e), (2 - e, 7.5 + e))] for e, z in ((1.2, hill), (1.2, hill + .4), (0, hill + .4), (0, hill + .1))], WHITE)
+    c.quad((2, -7.5, hill + .2), (17, -7.5, hill + .2), (17, 7.5, hill + .2), (2, 7.5, hill + .2), slot=WATER)       # the pool for washing
+    for y, r in ((0, 7.7), (-18.6, 6.2), (18.6, 6.2)):
+        c.turn([(r * 1.0, 0), (r * 1.0, r * .34), (r * 1.06, r * .36), (r * 1.06, r * .44), (r * .94, r * .46)], (-49, y, H + 1.0), RED, 32)
+        dome(c, (-49, y, H + 1.0 + r * .4), r, 24)
+    for s in (-1, 1):                                               # minarets, 40 m above the court
+        x, y, R0, R1, z0, z1 = X + 1.2, s * 33.2, 3.1, 2.1, hill, hill + 32.2
+        for k in range(12):
+            for j, slot in ((0, WHITE), (.5, RED)):
+                c.sheet([[(x + r * math.cos(a), y + r * math.sin(a), z) for a in ((k + j) * math.tau / 12, (k + j + .5) * math.tau / 12)] for r, z in ((R0 + .5, z0), (R0 + .5, z0 + 1.6), (R0, z0 + 2.2), (R1, z1))], slot)
+        for z in (z0 + 13., z0 + 23.2, z1):
+            r = R0 + (R1 - R0) * (z - z0 - 2.2) / (z1 - z0 - 2.2)
+            c.turn([(r, -1.1), (r + .3, -.8), (r + .95, -.2), (r + 1.05, 0), (r + 1.05, .9), (r + .9, .9), (r + .9, .1), (r - .3, .1)], (x, y, z), PALE, 24)
+        for k in range(8):
+            a = k * math.tau / 8
+            c.turn([(.2, 0), (.15, .2), (.13, 2.5), (.24, 2.8)], (x + 1.55 * math.cos(a), y + 1.55 * math.sin(a), z1 + .1), WHITE, 6)
+        c.turn([(1.4, 2.7), (1.9, 2.7), (2.6, 2.85), (2.6, 2.95), (1.7, 3.2), (1.7, 3.5), (1.85, 3.9), (1.9, 4.4), (1.6, 5.1), (1.0, 5.7), (.3, 6.1), (.1, 6.3), (.22, 6.6), (.05, 6.8), (.02, 7.6)], (x, y, z1 + .1), WHITE, 16)
+    for s in (-1, 1):
+        for x, y in ((-62, 30.5), ):
+            c.turn([(1.3, 0), (1.2, H + 2 - hill), (1.6, H + 2.4 - hill), (1.1, H + 2.8 - hill), (1.1, H + 4.6 - hill), (1.5, H + 4.8 - hill), (1.1, H + 5.6 - hill), (.3, H + 6.8 - hill), (.02, H + 7.8 - hill)], (x, s * y, hill), WHITE, 12)
+    return c.done('Jami Masjid')
+
+
+def masjid_gate():
+    """One of its three gates, seen over the stair: a tall arch between canted sides, small domes along the top. The front looks to -y."""
+    c, H = Carving(), 15.
+    plan = [(-9, 0), (-5.6, -3.4), (5.6, -3.4), (9, 0), (9, 6), (5.6, 9.4), (-5.6, 9.4), (-9, 6)]
+    c.loft([[(x, y, z) for x, y in plan[-1:] + plan[:2]] for z in (0, H)], RED, closed=False, flat=True)
+    c.loft([[(x, y, z) for x, y in plan[2:6]] for z in (0, H)], RED, closed=False, flat=True)
+    c.loft([[(x, y, H - .1) for x, y in plan]], FLAG, caps=(True, False))
+    for y, out in ((-3.4, -1), (9.4, 1)):
+        o = Opening(6.6, 6.4, 3.7, (-5.6, 5.6, 12.6))
+        arch(c, o, y, out, 3.4, line=WHITE, scale=1.5, soffit=LIME, fine=False)
+        c.quad((-5.6, y, 12.6), (5.6, y, 12.6), (5.6, y, H), (-5.6, y, H), slot=RED)
+        for i in range(6):
+            c.merlon((i - 2.5) * 1.8, H - .05, 1.7, 1.2, y - .1 if out < 0 else y - .3, y + .3 if out < 0 else y + .1, WHITE)
+    c.quad((-3.3, 3, 0), (3.3, 3, 0), (3.3, 3, 10.5), (-3.3, 3, 10.5), slot=LIME)
+    c.quad((-1.6, 2.95, 0), (1.6, 2.95, 0), (1.6, 2.95, 4.6), (-1.6, 2.95, 4.6), slot=DARK)
+    for s in (-1, 1):
+        for z, top in ((.6, 5.6), (6.6, 11.4)):
+            first = len(c.v)
+            arch(c, Opening(2.4, z + 2.8, 1.2, (-2.1, 2.1, top), sill=z, lobes=7), 0, -1, .5, line=WHITE, back=LIME, fine=False)
+            turned(c, first, s * 7.3, -1.72, s * math.pi / 4)
+        c.turn([(.5, 0), (.42, 1), (.42, H), (.7, H + .3), (.45, H + .7), (.42, H + 2.4), (.7, H + 2.7), (.5, H + 3.4), (.02, H + 4.6)], (s * 5.6, -3.4, 0), WHITE, 10)
+    for i in range(7):
+        c.turn([(.55, 0), (.62, .3), (.55, .7), (.25, 1.05), (.04, 1.2), (.02, 1.6)], ((i - 3) * 1.55, 0, H + 1.3), WHITE, 12)
+        c.box(((i - 3) * 1.55 - .6, -.6, H - .1), ((i - 3) * 1.55 + .6, .6, H + 1.3), RED)
+    return c.done('gate of the Jami Masjid')
+
+
+def cloister():
+    """Five open bays of the arcades round the court of the Jami Masjid. They open to both sides."""
+    c, B, D, H = Carving(), 4.6, 6.4, 5.6
+    for i in range(5):
+        x = (i - 2) * B
+        for y, out in ((0, -1), (D, 1)):
+            o = Opening(3.3, 2.7, 1.35, (x - B / 2, x + B / 2, 4.7), x=x, lobes=7)
+            c.sheet([o.edge(y), o.ring(y, .2)], RED)
+            c.sheet([o.ring(y, .2), o.ring(y + out * .05, .16), o.ring(y + out * .05, .03), o.ring(y), o.ring(y - out * .6)], PALE)
+    for y, out in ((0, -1), (D, 1)):
+        c.run([(y, 4.7), (y + out * .9, 4.45), (y + out * .95, 4.5), (y + out * .95, 4.58), (y, 4.95), (y, 5.9), (y + out * .06, 5.95), (y + out * .06, 6.1), (y - out * .3, 6.1), (y - out * .3, H)], -2.5 * B, 2.5 * B, RED)
+    c.quad((-2.5 * B, .2, H), (2.5 * B, .2, H), (2.5 * B, D - .2, H), (-2.5 * B, D - .2, H), slot=FLAG)
+    return c.done('cloister of the Jami Masjid')
+
+
+# ---------------------------------------------------------------- tents, carts and other things on the squares
+
+def tents():
+    """Camp tents of cotton and dyed cloth, with poles, ropes and pegs."""
+    out = []
+    for kind, (main, second) in enumerate(((CLOTH + 1, CLOTH), (CLOTH, CLOTH + 1), (CLOTH + 4, CLOTH + 1))):
+        c, hx, hy, eave, top = Carving(), (3.2, 2.6, 4.2)[kind], (2.4, 2.6, 2.6)[kind], 1.9, (3.9, 4.6, 4.3)[kind]
+        ridge = (1.8, .02, 2.6)[kind]
+        n, sag = 6, .22
+        for s in (-1, 1):                                           # long sides of the roof, in stripes, and the walls below them
+            for i in range(n):
+                u0, u1 = (-1 + 2 * k / n for k in (i, i + 1))
+                grid = [[(u * (hx * t + ridge * (1 - t)), s * hy * t, top + (eave - top) * t - sag * math.sin(math.pi * t)) for u in (u0, u1)] for t in (0, .25, .5, .75, 1)]
+                c.sheet(grid, second if i % 2 else main)
+            c.sheet([[(-hx, s * hy, eave), (hx, s * hy, eave)], [(-hx, s * (hy + .02), eave - .22), (hx, s * (hy + .02), eave - .22)]], second)
+        for s in (-1, 1):
+            grid = [[(s * (hx * t + ridge * (1 - t)), u * hy * t, top + (eave - top) * t - sag * math.sin(math.pi * t)) for u in (-1, -.5, 0, .5, 1)] for t in (0, .25, .5, .75, 1)]
+            c.sheet(grid, main)
+            c.sheet([[(s * hx, -hy, eave), (s * hx, hy, eave)], [(s * (hx + .02), -hy, eave - .22), (s * (hx + .02), hy, eave - .22)]], second)
+        for a, d, gap in (((-hx, hy), (hx, hy), 0), ((-hx, -hy), (-hx, hy), 0), ((hx, -hy), (hx, hy), 0), ((-hx, -hy), (-.7, -hy), 0), ((.9, -hy), (hx, -hy), 0)):    # side walls, open in front
+            m = max(2, round(math.dist(a, d) / .35))
+            pts = [(a[0] + (d[0] - a[0]) * k / m + (.05 * (-1) ** k if a[0] == d[0] else 0), a[1] + (d[1] - a[1]) * k / m + (.05 * (-1) ** k if a[1] == d[1] else 0)) for k in range(m + 1)]
+            c.sheet([[(x, y, z) for x, y in pts] for z in (0, eave - .04)], main)
+        for x in ((-ridge, ridge) if ridge > .1 else (0,)):
+            c.turn([(.05, 0), (.045, top + .25), (.09, top + .3), (.07, top + .42), (.01, top + .5)], (x, 0, 0), WOOD, 6)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                c.turn([(.035, 0), (.035, eave)], (sx * hx, sy * hy, 0), WOOD, 5)
+                c.tube([(sx * hx, sy * hy, eave), (sx * (hx + 1.5), sy * (hy + 1.5), 0)], .012, PALE, 3)
+                c.box((sx * (hx + 1.5) - .03, sy * (hy + 1.5) - .03, -.1), (sx * (hx + 1.5) + .03, sy * (hy + 1.5) + .03, .18), WOOD)
+        out.append(c.done(f'tent {kind}'))
+    c = Carving()                                                   # a flat canopy on ten poles over a carpet
+    for i in range(6):
+        u0, u1 = (-3.5 + 7 * k / 6 for k in (i, i + 1))
+        c.sheet([[(u, v, 2.9 - .20 * math.sin(math.pi * (v + 2.4) / 4.8) - .12 * math.sin(math.pi * (u + 3.5) / 7)) for u in (u0, u1)] for v in (-2.4, -1.2, 0, 1.2, 2.4)], CLOTH + (i % 2) * 4)
+    for (x0, y0), (x1, y1) in zip(((-3.5, -2.4), (3.5, -2.4), (3.5, 2.4), (-3.5, 2.4)), ((3.5, -2.4), (3.5, 2.4), (-3.5, 2.4), (-3.5, -2.4))):
+        m = 14
+        c.sheet([[(x0 + (x1 - x0) * k / m, y0 + (y1 - y0) * k / m, z - (.16 if k % 2 and z < 2.8 else 0)) for k in range(m + 1)] for z in (2.9, 2.62)], CLOTH + 1)
+    for x in (-3.5, 0, 3.5):
+        for y in (-2.4, 2.4):
+            c.turn([(.045, 0), (.04, 2.95), (.08, 3.0), (.02, 3.18)], (x, y, 0), WOOD, 6)
+            c.tube([(x, y, 2.9), (x * 1.2, y + math.copysign(1.5, y), 0)], .012, PALE, 3)
+    c.box((-3.0, -2.0, .0), (3.0, 2.0, .03), CLOTH)
+    c.box((-1.4, .4, .03), (1.4, 1.8, .20), CLOTH + 4)
+    out.append(c.done('canopy'))
+    return out
+
+
+def cart(load):
+    """An ox cart, unyoked, resting on its pole. load 0 = bales of cloth, 1 = straw."""
+    c, r = Carving(), .78
+    for s in (-1, 1):
+        y = s * .92
+        n = 20
+        rim = [[(q * math.cos(k * math.tau / n), y + e, r + q * math.sin(k * math.tau / n)) for q, e in ((r, -.05), (r, .05), (r - .13, .05), (r - .13, -.05))] for k in range(n)]
+        c.loft(rim + rim[:1], WOOD)
+        c.turn([(0, -.16), (.13, -.16), (.17, 0), (.13, .16), (0, .16)], (0, y, r), WOOD, 10, up=(0, 1, 0))
+        for k in range(8):
+            a = k * math.tau / 8
+            c.tube([(.12 * math.cos(a), y, r + .12 * math.sin(a)), ((r - .1) * math.cos(a), y, r + (r - .1) * math.sin(a))], .04, WOOD)
+    c.tube([(0, -1.05, r), (0, 1.05, r)], .055, WOOD, 6)
+    first = len(c.v)
+    for i in range(6):
+        c.box((-1.45, -.68 + i * .23, 1.0), (1.45, -.48 + i * .23, 1.05), WOOD)
+    for s in (-1, 1):
+        c.tube([(-1.55, s * .70, .98), (1.5, s * .62, .98), (3.6, s * .05, .90)], .055, WOOD)
+        for i in range(7):
+            c.tube([(-1.4 + i * .46, s * .70, 1.0), (-1.4 + i * .46, s * .82, 1.62)], .025, WOOD)
+        c.tube([(-1.5, s * .82, 1.62), (1.45, s * .82, 1.62)], .032, WOOD)
+    c.tube([(3.45, -.75, .95), (3.45, .75, .95)], .05, WOOD)
+    if load:
+        c.loft([[(x * q, y * q2, z) for x, y in ((-1.4, -.7), (0, -.82), (1.4, -.7), (1.5, 0), (1.4, .7), (0, .82), (-1.4, .7), (-1.5, 0))] for q, q2, z in ((.95, .9, 1.05), (1.08, 1.12, 1.6), (.95, 1.05, 2.1), (.6, .7, 2.5), (.15, .2, 2.62))], PALE, caps=(False, True))
+    else:
+        rng = random.Random(3)
+        for x in (-1., -.2, .6):
+            for y in (-.32, .32):
+                for z in (1.05, 1.45):
+                    c.loft([[(x + e * u, y + f * v, zz) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for e, f, zz in ((.30, .24, z), (.36, .30, z + .1), (.36, .30, z + .28), (.28, .23, z + .38))], rng.choice((CLOTH, CLOTH + 2, CLOTH + 3, CLOTH + 4)), caps=(True, True))
+    c.move(first, Matrix.Translation((0, 0, r)) @ Matrix.Rotation(.20, 4, 'Y') @ Matrix.Translation((0, 0, -r)))
+    return c.done(f'cart {load}')
+
+
+def goods(seed):
+    """What stands on the platform before a shop: bales, baskets of grain or fruit, jars, a stool."""
+    c, rng = Carving(), random.Random(seed)
+    x = -1.35
+    while x < 1.3:
+        kind, y = rng.random(), rng.uniform(-.55, -.25)
+        if kind < .4:
+            for z in range(rng.randrange(1, 4)):
+                c.box((x - .28, y - .2, z * .17), (x + .28 + rng.uniform(-.05, .05), y + .2, z * .17 + .155), CLOTH + rng.randrange(5))
+            x += .72
+        elif kind < .75:
+            c.turn([(.0, .0), (.17, 0), (.25, .22), (.27, .24), (.24, .24), (.10, .34), (.0, .37)], (x, y, 0), PALE if rng.random() < .6 else CLOTH + 1, 12)
+            x += .62
+        else:
+            h = rng.uniform(.8, 1.3)
+            c.turn([(0, 0), (.09, 0), (.20, .16), (.21, .26), (.12, .38), (.07, .43), (.11, .48), (.09, .48), (.06, .44)], (x, y, 0), COPPER if rng.random() < .4 else AGRA, 14)
+            x += .50 * h
+    return c.done(f'shop goods {seed}')
+
+
+def awning():
+    """Cloth stretched from the eaves of a shop to two poles in the street."""
+    c = Carving()
+    c.sheet([[(u * 1.85, -1.0 - 2.3 * t, 4.62 - 1.75 * t - .20 * math.sin(math.pi * t) - .10 * math.cos(u * QUARTER) * math.sin(math.pi * t)) for u in (-1, -.5, 0, .5, 1)] for t in (0, .25, .5, .75, 1)], CLOTH)
+    c.sheet([[(-1.85 + 3.7 * k / 12, -3.31, z - (.13 if k % 2 and z < 2.8 else 0)) for k in range(13)] for z in (2.87, 2.66)], CLOTH + 4)
+    for s in (-1, 1):
+        c.turn([(.045, -.1), (.04, 3.0), (.01, 3.08)], (s * 1.85, -3.3, 0), WOOD, 6)
+        c.tube([(s * 1.85, -3.3, 2.9), (s * 2.1, -4.3, 0)], .012, PALE, 3)
+    return c.done('awning')
+
+
+def arms_rack():
+    """Spears and round shields of the gate guard on a teak stand. The front looks to -y."""
+    c = Carving()
+    for x in (-1.3, 1.3):
+        c.box((x - .05, -.05, 0), (x + .05, .05, 1.5), WOOD)
+        c.box((x - .06, -.4, 0), (x + .06, .4, .09), WOOD)
+    for z in (.55, 1.42):
+        c.box((-1.4, -.04, z), (1.4, .04, z + .08), WOOD)
+    for i in range(9):
+        x = -1.15 + i * .29
+        c.tube([(x, -.22, .03), (x + .02, .09, 2.35)], .017, WOOD, 5)
+        c.turn([(.016, 0), (.045, .06), (.03, .2), (.002, .36)], (x + .02, .09, 2.35), COPPER, 6)
+    for x in (-.8, 0, .8):
+        c.turn([(.33, 0), (.32, .02), (.22, .07), (.05, .10), (.05, .13), (0, .14)], (x, -.10, .98), DARK, 20, up=(0, -1, .12))
+        for k in range(4):
+            c.turn([(.035, 0), (.025, .03), (0, .035)], (x + .15 * math.cos(k * QUARTER + .8), -.18, .98 + .15 * math.sin(k * QUARTER + .8)), COPPER, 8, up=(0, -1, 0))
+    return c.done('arms rack')
+
+
+def well():
+    """A round well with a stone kerb, a trough and a draw beam."""
+    c = Carving()
+    c.turn([(2.0, -.1), (2.0, .18), (1.9, .22), (1.45, .22), (1.45, .78), (1.52, .84), (1.52, .92), (1.45, .96), (1.12, .96), (1.12, -.3)], (0, 0, 0), AGRA, 24)
+    c.turn([(1.15, -.25), (0, -.25)], (0, 0, 0), DARK, 24)
+    for s in (-1, 1):
+        c.box((s * 1.28 - .11, -.11, .9), (s * 1.28 + .11, .11, 3.0), WOOD)
+    c.tube([(-1.6, 0, 2.95), (1.6, 0, 2.95)], .075, WOOD, 6)
+    c.turn([(.3, -.07), (.3, -.05), (.22, 0), (.3, .05), (.3, .07), (0, .07)], (0, 0, 2.95), WOOD, 14, up=(1, 0, 0))
+    c.tube([(0, -.24, 2.95), (0, -.24, .98)], .015, PALE, 3)
+    c.loft([[(x, y, z) for x, y in ((2.3 + e, -1.1 + e), (3.2 - e, -1.1 + e), (3.2 - e, 1.1 - e), (2.3 + e, 1.1 - e))] for e, z in ((0, -.1), (0, .62), (.12, .62), (.12, .25))], AGRA)
+    c.quad((2.42, -.98, .5), (3.08, -.98, .5), (3.08, .98, .5), (2.42, .98, .5), slot=WATER)
+    return c.done('well')
+
+
+# ---------------------------------------------------------------- laying out the town
+
+def town(b):
+    rng = random.Random(1656)
+    made = b.meshes
+    def put(name, x, y, r=0., z=0., s=1., col='Shops', sure='D', part='Town'):
+        return b.put('Outside ' + name, x, y, z, r, s, 'Supposition/Town/' + col if sure == 'D' else 'Town/' + col, part, sure)
+    styles = ((1, LIME, PALE, LIME, 7), (2, RED, PALE, LIME, 0), (3, PALE, AGRA, LIME, 7))
+    for st in styles:
+        made[f'Outside shop row {st[0]}'] = shop_row(*st)
+    made['Outside corner house'], made['Outside small mosque'], made['Outside awning'] = corner_house(), small_mosque(), awning()
+    for i, new in enumerate((CLOTH + 1, CLOTH + 2, CLOTH + 3)):     # the same awning in other colours
+        me = made[f'Outside awning {i + 1}'] = made['Outside awning'].copy()
+        me.name = T.PREFIX + f'Outside awning {i + 1}'
+        for k, m in enumerate(me.materials):
+            if m == T.material(MATS[CLOTH]):
+                me.materials[k] = T.material(MATS[new])
+    for i in range(4):
+        made[f'Outside shop goods {i}'] = goods(i)
+    for i, me in enumerate(tents()):
+        made[f'Outside tent {i}'] = me
+    made['Outside cart 0'], made['Outside cart 1'], made['Outside well'], made['Outside arms rack'] = cart(0), cart(1), well(), arms_rack()
+    for i in range(6):
+        c, g = Carving(), random.Random(40 + i)
+        w, d = (15.5, 14.2, 16.4, 13.4, 15.0, 16.0)[i], (15.0, 16.4, 14.4, 15.6, 13.8, 16.6)[i]
+        house(c, g, -w / 2, -d / 2, w, d, True)
+        made[f'Outside house {i}'] = c.done(f'house {i}')
+    for i, size in enumerate(((52, 44, 3, 3), (52, 44, 4, 3), (52, 44, 3, 3), (108, 92, 6, 6), (108, 92, 7, 6))):
+        made[f'Outside quarter {i}'] = quarter(70 + i, *size)
+    with b.unit('Outside roof pavilion') as k:
+        k.kiosk(k.b, 0, 0, 0, 1.28)
+    with b.unit('Outside roof pavilion, lime') as k:
+        k.kiosk(k.iv, 0, 0, 0, 1.28)
+
+    # rows of shops. A row is 40.6 m long; r = where its front looks
+    busy = lambda x, y: min(math.dist((x, y), v[0][:2]) for v in VIEWS.values()) < 190
+    def row(x, y, r, s=1., sure='C'):
+        """Front in the middle at x, y."""
+        kind = rng.choice((1, 1, 2, 3))
+        put(f'shop row {kind}', x, y, r, 0, s, 'Shops', sure)
+        way = Vector((math.cos(r), math.sin(r)))
+        for i in range(10):
+            t = (i - 4.5) * 5 * G * s
+            if s == 1 and busy(x, y) and rng.random() < .62:
+                put(f'shop goods {rng.randrange(4)}', x + way.x * t, y + way.y * t, r, .81, 1, 'Goods')
+            if s == 1 and rng.random() < (.42 if busy(x, y) else .07):
+                put(rng.choice(('awning', 'awning 1', 'awning 2', 'awning 3')), x + way.x * t, y + way.y * t, r, 0, 1, 'Goods')
+        if rng.random() < .45:
+            t = (rng.randrange(1, 9) - 4.5) * 5 * G * s
+            put('roof pavilion' + rng.choice(('', ', lime')), x + way.x * t - way.y * 6.2 * s, y + way.y * t + way.x * 6.2 * s, r, 9.02 * s, s, 'Shops')
+    L = 50 * G
+    def corner(x, y):
+        put('corner house', x, y, 0, 0, 1, 'Shops', 'C')
+        put('roof pavilion', x, y, 0, 10., 1.6, 'Shops')
+    # Chandni Chowk from the royal square to the eight-sided square and on to the west
+    for s in (-1, 1):
+        r = 0 if s > 0 else math.pi
+        x = SQUARE_W - 10.2
+        corner(SQUARE_W - 5.1, s * (CHOWK + 5.0))
+        i = 0
+        while x - L > CHOWK_END - 20:
+            if abs(x - L / 2 - POOL) > 62:
+                row(x - L / 2, s * CHOWK, r)
+            x -= L + (0. if i % 2 else 3.2)
+            i += 1
+        for a in (QUARTER / 2, QUARTER, 3 * QUARTER / 2):           # round the pool
+            row(POOL + 46 * math.cos(a), s * 46 * math.sin(a), s * a - QUARTER, .9)
+        # the west side of the royal square
+        for j in range(7):
+            y = s * (CHOWK + 10.2 + (j + .5) * L + (j // 2) * 3.2)
+            if abs(y) < 312:
+                row(SQUARE_W, y, QUARTER)
+    # the square of Sa'dullah Khan and Faiz Bazaar
+    x0, x1, y0, y1 = SOUTH_SQ
+    for y in (y0 + L / 2, y0 + L * 1.5 + 18, y0 + L * 2.5 + 18):
+        row(x0, y, QUARTER)
+    for y in (y0 + L / 2, y0 + L * 1.5):
+        row(x1, y, -QUARTER)
+    for s in (-1, 1):
+        corner(FX + s * (FAIZ + 5.0), y0 - 5.1)
+        for j in range(2):
+            row(FX + s * (FAIZ + 10.2 + (j + .5) * L), y0, math.pi)
+        y, i = y0 - 10.3, 0
+        while y - L > FAIZ_END:
+            row(FX + s * FAIZ, y - L / 2, -s * QUARTER)
+            y -= L + (0. if i % 2 else 3.2)
+            i += 1
+    a, z = (Vector(p) for p in KHAS)
+    way = (z - a).normalized()
+    r = math.atan2(way.y, way.x)
+    for i in range(10):
+        p = a + way * (12 + (i + .5) * (L + 2.8))
+        for s in (-1, 1):
+            q = p + s * 9 * Vector((-way.y, way.x))
+            row(q.x, q.y, r + (0 if s > 0 else math.pi))
+
+    # the Jami Masjid
+    here = Matrix.Translation((*MASJID, 0)) @ Matrix.Rotation(TILT, 4, 'Z')
+    def mosque(name, me, x, y, z, r, s=1.):
+        made['Outside ' + name] = me
+        b.add(me, here @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(r, 4, 'Z') @ Matrix.Scale(s, 4), 'Town/Jami Masjid', 'Town', 'B')
+    mosque('Jami Masjid', masjid(), 0, 0, 0, 0)
+    gate, arcade = masjid_gate(), cloister()
+    for x, y, r, s in ((59, 0, QUARTER, 1.18), (0, 57.5, math.pi, 1.), (0, -57.5, 0, 1.)):
+        mosque('gate of the Jami Masjid', gate, x, y, 9., r, s)
+    for s in (-1, 1):
+        for x in (-23.5, 23.5, 46.5):
+            mosque('cloister of the Jami Masjid', arcade, x, s * 62.8, 9., 0 if s < 0 else math.pi)
+        for y in (24.5, 47.5):
+            mosque('cloister of the Jami Masjid', arcade, 63.2, s * y, 9., QUARTER)
+        mosque('corner kiosk', made.get('Outside corner kiosk') or b.mesh('Outside corner kiosk'), 60.5, s * 60, 14.6, 0)
+    for x, y, r, _clear, s in MOSQUES:
+        put('small mosque', x, y, r, 0, s, 'Mosques', 'C')
+
+    # houses: large quarters far away, small ones near, single houses along squares and streets
+    singles = [f'house {i}' for i in range(6)]
+    for i, slot in ((1, 'Lime'), (2, 'Ochre'), (4, 'Dholpur'), (5, 'Lime')):       # four of the old houses in brick, stone and limewash
+        me = b.mesh(f'Haveli {i}').copy()
+        me.name = T.PREFIX + f'Outside Haveli {i}'
+        me.materials[max(range(len(me.materials)), key=lambda k: sum(p.area for p in me.polygons if p.material_index == k and abs(p.normal.z) < .1))] = T.material(slot)
+        made[f'Outside Haveli {i}'] = me
+        singles.append(f'Haveli {i}')
+    counts = dict.fromkeys(('large', 'small', 'single'), 0)
+    X, Y = 114., 97.
+    near = lambda x, y: min(math.dist((x, y), v[0][:2]) for v in VIEWS.values())
+    for i in range(-19, 5):
+        for j in range(-17, 13):
+            x, y = (i + .5 * (j % 2)) * X + 9 * math.sin(j * 1.7), j * Y + 9 * math.sin(i * 2.1 + j)
+            free, far = open_ground(x, y), math.hypot(x + 60, y + 150)
+            if free > 74 and far > 480:
+                put(f'quarter {3 + rng.randrange(2)}', x, y, rng.choice((0, math.pi)) + rng.uniform(-.05, .05), col='Houses')
+                counts['large'] += 1
+                continue
+            for u in (-1, 1):
+                for v in (-1, 1):
+                    p, q = x + u * X / 4, y + v * Y / 4
+                    free = open_ground(p, q)
+                    if free > 34.5:
+                        put(f'quarter {rng.randrange(3)}', p, q, rng.choice((0, math.pi)) + rng.uniform(-.06, .06), col='Houses')
+                        counts['small'] += 1
+                        if rng.random() < .45:
+                            b.tree(p + 27.5, q + 23.5, 0, 'broad', rng.uniform(.75, 1.25), 'Supposition/Town/Trees', 'Town')
+                        continue
+                    if free == 0 and all(open_ground(p + a, q + c) == 0 for a in (-19, 0, 19) for c in (-16, 0, 16)):
+                        continue
+                    for a in (-1, 0, 1):
+                        for c in (-1, 0, 1):
+                            m, n = p + a * 18.6 + rng.uniform(-.6, .6), q + c * 16.6 + rng.uniform(-.6, .6)
+                            gap = open_ground(m, n)
+                            if gap > 11.2 and rng.random() < (1.05 if near(m, n) < 330 else .55):
+                                put(rng.choice(singles), m, n, rng.choice((0, 1, 2, 3)) * QUARTER + rng.uniform(-.04, .04), 0, rng.uniform(.88, .97), 'Houses')
+                                counts['single'] += 1
+                            elif 11.2 > gap > 4.5 and rng.random() < .6:
+                                b.tree(m, n, 0, 'broad', rng.uniform(.5, .95), 'Supposition/Town/Trees', 'Town')
+    print('town:', counts)
+
+    # trees: two rows along the canal of Chandni Chowk, and Faiz Bazaar
+    x, i = SQUARE_W - 16, 0
+    while x > CHOWK_END:
+        for s in (-1, 1):
+            if abs(x - POOL) > 24 and not (s > 0 and -272 < x < -246):      # one gap, where the camera of picture 21 stands
+                b.tree(x + rng.uniform(-.5, .5), s * 6.6, 0, 'broad', rng.uniform(.62, .82), 'Town/Trees of Chandni Chowk', 'Town', 'B')
+        x -= 11.5 if x > -520 else 19
+    for i in range(24):
+        for s in (-1, 1):
+            b.tree(FX + s * 6., y0 - 24 - i * 31, 0, 'broad', rng.uniform(.6, .85), 'Town/Trees of Faiz Bazaar', 'Town', 'C')
+
+    # water of the canal and its slab bridges
+    water = -.32
+    for a, z in ((CHOWK_END, POOL - 13), (POOL + 13, SQUARE_W + 6)):
+        b.water('Outside canal', box(a, z, -2 * G, 2 * G), water, 'Town/Canal of Chandni Chowk', 'Town', 'B')
+    for x, r in ((POOL, 15.), (SQUARE_W + 10, 5.)):
+        b.water('Outside pool', octo(x, 0, r), water, 'Town/Canal of Chandni Chowk', 'Town', 'B')
+    c = Carving()
+    c.prism([(-2.6, .14), (-2.6, .20), (-1.2, .42), (1.2, .42), (2.6, .20), (2.6, .14), (1.2, .22), (-1.2, .22)], -2., 2., FLAG)
+    for s in (-1, 1):
+        c.box((s * 1.88 - .12, -2.1, .15), (s * 1.88 + .12, 2.1, .78), AGRA)
+    made['Outside slab over the canal'] = c.done('slab over the canal')
+    for x in (-205, -330, -470, -610, -745, -1010, -1150, -1290, -1430):
+        put('slab over the canal', x, 0, 0, 0, 1, 'Canal', 'D')
+    squares(b, put, rng)
+    gardens(b, put, rng)
+    far_bank(b, put, rng)
+    if 'Wall bastion of Salimgarh' in K.units:                      # its shapes come from tc_walls.py
+        city_wall(b)
+
+
+def squares(b, put, rng):
+    """Camp and traffic of the two squares and the courts of the outworks. No figures and no animals."""
+    camp = [(-96, 44, .1, 0), (-99, 58, 1.7, 2), (-92, 71, .2, 1), (-71, 88, 2.9, 3), (-80, 101, .4, 0), (-60, 104, 3.3, 1), (-98, 110, 1.5, 2), (-49, 118, .1, 3), (-78, 124, 3.0, 0), (-97, 132, 1.6, 1),
+            (-95, -40, 1.5, 1), (-99, -62, 1.4, 0), (-75, -84, .3, 3), (-62, -99, 3.0, 2), (-88, -101, 1.2, 0), (-50, -112, .2, 1), (-74, -122, 2.8, 0), (-99, -129, 1.7, 3),
+            (72, -470, 1.6, 0), (70, -496, 1.4, 2), (84, -520, .2, 1), (108, -500, 2.9, 3), (131, -512, .1, 0), (76, -578, 1.5, 1), (112, -574, 3.2, 0), (216, -506, .3, 3), (238, -520, 2.8, 0), (254, -544, 1.5, 1),
+            (228, -556, .1, 2), (250, -580, 3.1, 0), (205, -580, .2, 1), (150, -585, 3.0, 0)]
+    for x, y, r, k in camp:
+        put(f'tent {k}', x, y, r, 0, rng.uniform(.95, 1.12), 'Tents')
+    for x, y, r, k in ((-88, 22, 1.2, 0), (-102, 30, 2.3, 1), (-66, 79, .3, 0), (-91, -21, 4.4, 1), (-103, -30, 1.0, 0), (-84, -90, 5.4, 1), (92, -452, .8, 0), (97, -478, 2.0, 1), (140, -545, .2, 0), (190, -560, 3.5, 1), (238, -500, 5.0, 0),
+                       (-135, 11.2, 0.1, 1), (-171, -11.4, 3.3, 0), (-243, 12.0, .15, 0), (178, -640, 1.4, 1), (152, -700, 4.6, 0)):
+        put(f'cart {k}', x, y, r, 0, 1, 'Carts')
+    put('well', -70, 74, .4, 0, 1, 'Carts'), put('well', 100, -552, 2., 0, 1, 'Carts')
+    for x, y, s in ((-101, 82, 1.1), (-58, 84, .95), (-104, 139, 1.2), (-44, 139, 1.0), (-101, -80, 1.15), (-55, -84, 1.0), (-103, -141, 1.1), (-42, -138, .9), (66, -450, 1.1), (64, -535, 1.2), (128, -494, .9), (262, -495, 1.1), (262, -590, 1.2), (66, -592, 1.1)):
+        b.tree(x, y, 0, 'broad', s, 'Supposition/Town/Trees', 'Town')
+    # the guard in the outworks
+    for x, y, r, k in ((-40.5, -21, QUARTER * .98, 0), (-40.8, -10.5, QUARTER * 1.03, 2), (-12.5, 25.2, math.pi, 1)):
+        b.put(f'Outside tent {k}', x, y, 0, r, 1, 'Supposition/Camp of the gate guard', '1a', 'D')
+    for x, y, r in ((-45.7, 9.2, QUARTER), (-45.7, 14., QUARTER), (-33, -29.1, math.pi), (-28.2, -29.1, math.pi)):
+        b.put('Outside arms rack', x, y, 0, r, 1, 'Supposition/Camp of the gate guard', '1a', 'D')
+    b.put('Outside well', -36.5, 24.4, 0, 2.6, 1, 'Supposition/Camp of the gate guard', '1a', 'D')
+    b.put('Outside cart 0', -20.5, -26.2, 0, .25, 1, 'Supposition/Camp of the gate guard', '1a', 'D')
+    for x, y, r, k in ((151, -444.3, math.pi, 1), (175.5, -444.6, math.pi, 0), (185.6, -436, -QUARTER, 2)):
+        b.put(f'Outside tent {k}', x, y, FLOOR_D, r, 1, 'Supposition/Camp of the gate guard', '23a', 'D')
+    for x, y, r in ((162., -447.6, 0), (166.6, -447.6, 0), (188.6, -427, -QUARTER)):
+        b.put('Outside arms rack', x, y, FLOOR_D, r, 1, 'Supposition/Camp of the gate guard', '23a', 'D')
+    b.put('Outside well', 146.5, -416.5, FLOOR_D, .5, 1, 'Supposition/Camp of the gate guard', '23a', 'D')
+    b.put('Outside cart 1', 181, -417, FLOOR_D, 2.4, 1, 'Supposition/Camp of the gate guard', '23a', 'D')
+
+
+def gardens(b, put, rng):
+    """The two gardens on the town side of the ditch: raised walks in a cross, sunk plots, a tank with a pavilion, rows of trees."""
+    c = Carving()
+    with b.unit('Outside garden pavilion') as k:
+        k.lat(k.a, 0, 0, -1.1, [(4.2, 0), (4.2, 1.65), (4.0, 1.7), (4.0, 1.85), (0, 1.85)], 8)
+        k.box(k.a, 6.9, 0, -1.1, 6.6, 1.6, 1.6)                     # the way over the water
+        for s in (-1, 1):
+            k.box(k.b, 6.9, s * .74, .5, 6.6, .12, .3)
+        k.kiosk(k.b, 0, 0, .75, 3.1)
+    for x0, x1, y0, y1 in GARDENS:
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        ys = [y0 + 4, y0 + 34, y0 + 37, my - 14, my - 9, my + 9, my + 14, y1 - 37, y1 - 34, y1 - 4]
+        for s in (-1, 1):
+            for ay, by in zip(ys[::2], ys[1::2]):
+                ax, bx = sorted((mx + s * (13. if by - ay < 19 else 3.5), mx + s * (x1 - mx - 4)))
+                c.loft([[(x, y, z) for x, y in ((ax + e, ay + e), (bx - e, ay + e), (bx - e, by - e), (ax + e, by - e))] for e, z in ((0, .0), (0, .20), (.25, .20), (.25, .06))], FLAG)
+                c.quad((ax + .2, ay + .2, .08), (bx - .2, ay + .2, .08), (bx - .2, by - .2, .08), (ax + .2, by - .2, .08), slot=TURF)
+                n, m = 3, 3
+                for i in range(n):
+                    for j in range(m):
+                        if rng.random() < .93:
+                            b.tree(ax + (i + .5) * (bx - ax) / n + rng.uniform(-.5, .5), ay + (j + .5) * (by - ay) / m + rng.uniform(-.5, .5), .08, 'broad', rng.uniform(.5, .95), 'Supposition/Gardens on the ditch/Trees', 'Town')
+        for i in range(12):
+            y = y0 + 8 + i * (y1 - y0 - 16) / 11
+            if abs(y - my) > 12:
+                for s in (-1, 1):
+                    b.tree(mx + s * 2.7, y, 0, 'cypress', .8, 'Supposition/Gardens on the ditch/Trees', 'Town')
+        b.put('Outside garden pavilion', mx, my, 0, 0, 1, 'Supposition/Gardens on the ditch', 'Town', 'D')
+        b.water('Outside garden tank', octo(mx, my, 9.), -.28, 'Supposition/Gardens on the ditch', 'Town', 'D')
+    b.meshes['Outside garden plots'] = c.done('garden plots')
+    b.put('Outside garden plots', col='Supposition/Gardens on the ditch', part='Town', sure='D')
+
+
+def city_wall(b):
+    """The wall of Shahjahanabad: rubble and brick with round bastions, some 8 m high, and eight of its gates. Outside it fields and groves."""
+    from tc_walls import RUBBLE
+    rng, up, col = random.Random(1658), 3.2, 'Town/City wall'
+    pieces, now = [], [CITY[0]]
+    for i, (p, q) in enumerate(zip(CITY, CITY[1:])):
+        L, t = math.dist(p, q), unit2(p, q)
+        at = lambda s: (p[0] + t[0] * s, p[1] + t[1] * s)
+        gate = next((s for k, s in CITY_GATES.values() if k == i), None)
+        r = heading(p, q)
+        if gate:
+            pieces.append(now + [at(gate - 7.6)])
+            now = [at(gate + 7.6)]
+            b.put('Wall gate of Salimgarh', *at(gate), 0, r + math.pi, 1.3, col, 'Town', 'C')
+        now.append(q)
+        towers = [s for s in ((gate - 12.6, gate + 12.6) if gate else ()) if 0 <= s <= L]
+        n = max(1, round(L / 112))
+        towers += [L * k / n for k in range(1 if i else 0, n + 1) if all(abs(L * k / n - s) > 30 for s in towers)]
+        for s in towers:
+            b.put('Wall bastion of Salimgarh', *at(s), up, rng.uniform(0, 1), 1, col, 'Town', 'C')
+        stops = sorted([(s - 4.9, s + 4.9) for s in towers] + ([(gate - 9, gate + 9)] if gate else []) + [(-9, 0), (L, L + 9)])
+        lo = 0.
+        for a, c in stops:
+            n = round((a - lo) / 9)
+            for k in range(n):
+                s = lo + (k + .5) * (a - lo) / n
+                b.add(b.mesh('Wall row of Salimgarh merlons'), Matrix.Translation((*at(s), up)) @ Matrix.Rotation(r + math.pi, 4, 'Z') @ Matrix.Diagonal(((a - lo) / n / 9, 1, 1, 1)), col, 'Town', 'C')
+            lo = max(lo, c)
+    with b.unit('Outside city wall') as k:
+        for path in [*pieces, now]:
+            sweep(k, path, [(o, z + up, k.stonegrey if j not in (5, 6, 9, 10) else k.rose) for j, (o, z) in enumerate(RUBBLE)])
+    b.put('Outside city wall', col=col, part='Town', sure='C')
+    for x, y, r in ((-4670, -1900, 0), (-4245, 1700, 0), (-1050, -605, -QUARTER)):
+        b.put('Outside fields', x, y, -FAR, r, 1, 'Supposition/Country outside the wall', 'Town', 'D')
+    groves = 0
+    while groves < 60:
+        x, y = rng.uniform(-3600, 440), rng.uniform(-3000, 2600)
+        bank_x = next((a[0] + (y - a[1]) * (c[0] - a[0]) / (c[1] - a[1]) for a, c in zip(BEND, BEND[1:]) if a[1] <= y < c[1]), 440 if y < -1700 else -800)
+        if x > bank_x - 90 or inside((x, y), CITY) or min(segment((x, y), a, c) for a, c in zip(CITY, CITY[1:])) < 70:
+            continue
+        groves += 1
+        for _ in range(rng.randrange(6, 16)):
+            b.tree(x + rng.gauss(0, 26), y + rng.gauss(0, 26), 0, 'broad', rng.uniform(.9, 1.6), 'Supposition/Country outside the wall/Trees', 'Town')
+
+
+def far_bank(b, put, rng):
+    """The low country across the river: fields, groves and two villages, meant to be seen through the haze."""
+    c = Carving()
+    for i in range(110):
+        x, y = rng.uniform(1190, 2100), rng.uniform(-1500, 1500)
+        w, d = rng.uniform(25, 70), rng.uniform(30, 95)
+        c.box((x, y, FAR - .5), (x + w, y + d, FAR + .32 + .004 * (i % 9)), (TURF, TURF, FLAG, PALE, SOIL)[i % 5])
+    b.meshes['Outside fields'] = c.done('fields')
+    b.put('Outside fields', col='Supposition/Far bank', part='River', sure='D')
+    for i in range(150):
+        row = i // 10
+        x, y = max(1170, 1230 + (row * 137) % 620 + rng.gauss(0, 34)), -1080 + row * 160 + rng.gauss(0, 48)
+        b.tree(x, y, FAR, 'broad', rng.uniform(1., 1.7), 'Supposition/Far bank/Trees', 'River')
+    for x, y, r, k in ((1236, 250, .3, 0), (1262, 300, .5, 1), (1290, -330, -.2, 2), (1330, -300, .1, 0)):
+        b.put(f'Outside quarter {k}', x, y, FAR - .2, r, .9, 'Supposition/Far bank', 'River', 'D')
+    b.water('Outside river, south', box(505, 1135, -FAR_OFF, -900), -9.6, 'Supposition/Far bank', 'River', 'C')
+    b.water('Outside river, north', [(-515, 1100), (1090, 1100), (1090, 1500), (-675, 3000), (-675, FAR_OFF), (-1500, FAR_OFF), *BEND[:0:-1]], -9.6, 'Supposition/Far bank', 'River', 'C')
+
+
+# ---------------------------------------------------------------- all together
 
 def build(b):
     if PREVIEW:
@@ -868,6 +1744,7 @@ def build(b):
     outworks(b)
     joins(b)
     pedestals(b)
+    town(b)
     count(b, before)
 
 

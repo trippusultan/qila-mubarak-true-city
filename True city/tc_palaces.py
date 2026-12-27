@@ -1784,6 +1784,10 @@ def red_screens(b):
         run(st, m, -w / 2, w / 2, [(-.02, 4.06), (.05, 4.08), (.05, 4.14), (.10, 4.22), (.16, 4.26), (.16, 4.34), (-.02, 4.38)], PINK)
     b.add(st.mesh('Palace red screen door'), Matrix.Translation((x, (y0 + y1) / 2, TZ)) @ Matrix.Rotation(-pi / 2, 4, 'Z'), TERR, 'Terrace', 'B')
     b.put('Palace bath door', x, (y0 + y1) / 2, TZ, -pi / 2, 1.12, TERRG, 'Terrace', 'D')
+    st = stone()                                                    # a short piece of wall to the corner of the Rang Mahal
+    st.box((x - .25, y0 - 1.1, TZ), (x + .75, y0 - .1, TZ + H - .55), AGRA, True)
+    st.box((x - .33, y0 - 1.12, TZ + H - .55), (x + .80, y0 - .1, TZ + H - .43), PINK, True)
+    b.add(st.mesh('Palace red screen end'), Matrix.Identity(4), TERR, 'Terrace', 'D')
     b.meshes['Palace red pier'] = red_pier(H)                       # slender piers at the joints
     for y in (y0 + w * i for i in range(n + 1)):
         b.add(b.meshes['Palace red pier'], Matrix.Translation((x, y, TZ)), TERR, 'Terrace', 'B')
