@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qila Mubarak, about 1670</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./app/page.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three-mesh-bvh": "./vendor/three-mesh-bvh.module.js" } }</script>
+<canvas id="view" aria-label="The city, seen through your eyes"></canvas>
+<p id="area" aria-live="polite"></p>
+<p id="keys"><kbd>M</kbd> map</p>
+<main id="panel">
+  <section id="words">
+    <h1>Qila Mubarak</h1>
+    <p id="intro">Walk through the Red Fort of Shahjahanabad as it stood about 1670.</p>
+    <div id="state" role="status"><span id="task">Loading the city</span><progress id="bar" max="1" value="0"></progress></div>
+    <button id="go" hidden>Start walking</button>
+    <ol id="spots"></ol>
+    <dl>
+      <div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd></div>
+      <div><dt>Mouse</dt><dd>Look around</dd></div>
+      <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+      <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+      <div><dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>Go to a place</dd></div>
+      <div><dt><kbd>M</kbd></dt><dd>Map</dd></div>
+    </dl>
+    <label>Picture <select id="quality"><option value="0">Automatic</option><option value="1">Sharpest</option><option value="0.75">Balanced</option><option value="0.5">Fastest</option></select></label>
+  </section>
+  <figure id="plan"><img src="./data/plan.webp" alt="Plan of the fort, north at the top" draggable="false"><i id="you" hidden></i></figure>
+</main>
+<script type="module" src="./app/main.js" onerror="document.body.classList.add('open'); document.getElementById('task').textContent = 'The page could not load its scripts. Check your connection and reload.'"></script>
+</html>
