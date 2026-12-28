@@ -798,7 +798,7 @@ def private_bay(st, kind):
     """Court of private audience: red stone under polished white plaster, painted and gilt, on baluster columns, 5 gaz deep."""
     w = AB
     arcade(st, w, 0, P_SPRING, P_RISE, P_TOP, .21, .21, .19, PEARL, PEARL, True, (VINES, GOLD))
-    eaves(st, w, -.21, P_TOP, PEARL, PEARL, 4, .85)
+    eaves(st, w, -.21, P_TOP, PEARL, PEARL, 3, .85)
     zr, a, yf = P_TOP + .38, w / 2, -.21
     band = P_HEAD - zr - .42
     st.prism([(yf + .06, zr), (.12, zr), (.12, zr + band), (yf + .06, zr + band)], -a, a, SLOT[PEARL], True)
@@ -1274,7 +1274,7 @@ def triple_gate(b):
             lozenges(k, -mid_half + .3, mid_half - .3, ym, 7.12, .38, way, WHITE)
         for x, w, s, r in ops:                                      # heavy timber leaves at the city side of each passage
             if x:
-                gate_leaves(k, x, w - .9, s + .6, -D0 + 1.35)
+                gate_leaves(k, x, w - .9, s - .38, -D0 + 1.35)
         for u in (-1, 1):                                           # guards' benches along the side passages
             for v in (-1, 1):
                 bk(k, PALE, *sorted((u * side + v * (3 * G - .45), u * side + v * (3 * G - .95))), -.6, 2.4, 0, .5)
@@ -1316,7 +1316,7 @@ def side_gate(b, name, m, m2, band, iwan):
                 bk(k, m2, *sorted((u * (w / 2 + .84), u * a)), *sorted((y, y + way * .08)), 0, .58)
                 shaft(k, u * (a - .13), y, 0, 8.3, .15, m2, band)
             lozenges(k, -a + .4, a - .4, y, 6.05, .34, way, band)
-        gate_leaves(k, 0, w - (1.3 if iwan else .7), s + .35, y0 + (1.7 if iwan else .8) + .35)
+        gate_leaves(k, 0, w - (1.3 if iwan else .7), s - .48, y0 + (1.7 if iwan else .8) + .35)
         skirt(k, m2, -a, a, y0, y1, zr + .18, .7, .2, .92)
         bk(k, LIME, -a, a, y0, y1, zr - .02, zr + .25)
         for ya, yb in ((y0, y0 + .35), (y1 - .35, y1)):
@@ -1363,7 +1363,7 @@ def court_gate(b, name, half, D, w, s, r, zr, top, kiosks, m=RED, m2=PALE, band=
                     bk(k, m2, *sorted((u * (w / 2 + .85), u * half)), *sorted((y, y + way * .08)), foot, .58)
                 shaft(k, u * (half - .13), y, foot, top + .5 - foot, .16, m2, band)
             lozenges(k, -half + .4, half - .4, y, f + .33, .36, way, band)
-        gate_leaves(k, 0, w - .8, s + .2, -D + 1.25)
+        gate_leaves(k, 0, w - .8, s - .33, -D + 1.25)
         skirt(k, m2, -half, half, -D, D, zr + .2, .75, .22, .95)
         bk(k, LIME, -half, half, -D, D, zr - .02, zr + .28)
         for way in (-1, 1):
@@ -1859,6 +1859,8 @@ def goods(b):
         straw(k, -.98, -.26, .72, .82, .22, .24, 3, 60)
         straw(k, 1.0, -.26, .72, .80, .22, .20, 4, 60)
         k.rod(TEAK, (-a, -.10, 1.62), (a, -.10, 1.62), .04, n=6)
+        for s in (-1, 1):
+            k.rod(TEAK, (s * (a - .07), -.10, .9), (s * (a - .07), -.10, 1.66), .045, n=6)
         for x in (-1.45, -.5, .5, 1.45):
             k.lat(SLATE, x, -.10, 1.40, [(.05, 0), (.06, .02), (.05, .04)], 8)
             k.rod('Jama4', (x, -.10, 1.60), (x + .05, -.62, 1.02), .012, n=4)

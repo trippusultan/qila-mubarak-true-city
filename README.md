@@ -21,7 +21,7 @@ off for rendering until you tick *Use for Rendering*.
 
 ## How sure is it
 
-Every object has two properties, shown under Object Properties > Custom Properties:
+Every object that shows in a render, but the lamps, the haze and the sown grass and flowers, has two properties, shown under Object Properties > Custom Properties:
 
 - `part`: the code of the building in `City research/Parts table.csv`
 - `certainty`: *measured* (a survey or a scaled drawing gives it), *recorded* (a text or an old plan of the time gives it), *likely* (follows from
@@ -40,11 +40,13 @@ Put the Covered Bazaar file next to this README. From the folder `True city`, wi
 
 ```
 blender -b --factory-startup --python-exit-code 1 -P build.py -- "../Qila Mubarak - True City 1670.blend"
-blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup -P audit.py -- "../City research/Final audit.csv"
-blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup -P overlaps.py
+blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup --python-exit-code 1 -P audit.py -- "../City research/Final audit.csv"
+blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup --python-exit-code 1 -P audit_evaluated.py
+blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup --python-exit-code 1 -P overlaps.py
 blender -b "../Qila Mubarak - True City 1670.blend" --factory-startup -P shoot.py -- "../Renders"
 ```
 
 `build.py` starts from nothing on every run, so changes belong in the scripts: `tc_<name>.py` holds one part of the city, and the older scripts in
 the top folder are the building kit they draw with. `audit.py` measures the finished file against the plan by casting rays at it and fails if
-anything is out of tolerance. `overlaps.py` looks for faces that lie in one plane, which Cycles would draw black. The build needs about 6 GB of free memory and 10 minutes.
+anything is out of tolerance. `audit_evaluated.py` looks for corners that a live bevel has thrown out of place and for gaps it has opened, and `overlaps.py` for faces that lie
+in one plane, which Cycles would draw black. The build needs about 6 GB of free memory and 20 minutes.

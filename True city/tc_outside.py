@@ -20,7 +20,7 @@ import tc_base as T
 import tc_reuse
 from tc_base import G, K, Matrix, P3, PART, Vector, extent, math, mid
 from tc_ground import inside, zone
-from tc_walls import BEND, bank, heading, sweep, unit2
+from tc_walls import BEND, bank, far_shore, heading, sweep, unit2
 
 Stone, around, kangura, rect = (P3[n] for n in 'Stone around kangura rect'.split())
 MATS = ('Dholpur', 'Agra', 'Ochre', 'Makrana', 'Lime', 'Slate', 'Teak', 'Rose quartzite', 'Flagstone', 'Gilt copper', 'Meadow', 'Loam', 'Canal',
@@ -715,7 +715,7 @@ def inner_hall():
             arch(c, o, 0, -1, .34, LIME, PALE, PALE, .8, line=AGRA)
             c.sheet([o.ring(.34), o.ring(2.6)], LIME, True)
             cover(c, o, 2.6, DARK)
-            c.run([(0, 3.62), (-.05, 3.64), (-.08, 3.71), (-.08, 3.80), (-.03, 3.86), (0, 3.88)], -h - .1, h + .1, PALE)
+            c.prism([(0, 3.62), (-.05, 3.64), (-.08, 3.71), (-.08, 3.80), (-.03, 3.86), (0, 3.88)], -h - .1, h + .1, PALE)
             arch(c, Opening(1.1, 5.35, .62, (-h, h, top), sill=4.30, lobes=7), 0, -1, .36, LIME, PALE, PALE, .7, back=LIME)
             c.quad((-h, 0, 3.88), (h, 0, 3.88), (h, 0, 4.30), (-h, 0, 4.30), slot=LIME)
             turned(c, first, s * 4.775, (A + B) / 2 + t * 2.475, math.atan2(-s, t))
@@ -868,6 +868,19 @@ FAR_OFF = 9000.                                                     # where the 
 FAR = -4.2                                                          # level of the plain on the far bank
 
 
+def rim(a, b, step=4.):
+    """The edge of the plain, a part of a great circle, counter-clockwise from one place on it to another."""
+    a, b = (math.atan2(p[1], p[0]) for p in (a, b))
+    n = math.ceil((b - a) % math.tau / math.radians(step))
+    return [(FAR_OFF * math.cos(a + (b - a) % math.tau * i / n), FAR_OFF * math.sin(a + (b - a) % math.tau * i / n)) for i in range(n + 1)]
+
+
+def on_rim(x): return x, math.copysign(math.sqrt(FAR_OFF ** 2 - x * x), -1 if x > 0 else 1)
+
+
+FAR_BANK = [(1400, 1100), *((min(1400, far_shore(y) + 400), y) for y in (1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000)), on_rim(-4185)]       # where the bank of the river turns into the plain
+
+
 # The city wall, clockwise from the river south of the fort. The Delhi, Turkman, Ajmeri and Kashmiri Gates still stand and the site of the
 # Lahori Gate of the city is known (all from the open street map); the Kabul, Mori and Nigambodh Gates and the line between are approximate.
 CITY = [(462, -560), (470, -640), (484, -900), (486, -1400), (470, -1660), (-516, -1543), (-1385, -1143), (-1840, -560), (-1976, -80), (-1976, 90),
@@ -916,13 +929,10 @@ ZONES = [
     zone('Lahori Gate, floor of the inner hall', box(8.6, GX1, -7.95, 7.95), lambda x, y: .036 + (STREET - .036) * (x - 8.6) / (GX1 - 8.6), 'Flagstone', rank=4, part='1', sure='A'),
     zone('Delhi Gate, floor', box(SX0 + 1.5, SX1 - .5, -403., SY1), PART['23']['floor'], 'Flagstone', rank=3, part='23', sure='A'),
     # the town and the country beyond what tc_walls.py lays out
-    zone('Outside ground', [(-FAR_OFF, -FAR_OFF), (505, -FAR_OFF), (505, -900), (-900, -900), (-900, 1100), *BEND, (-1500, FAR_OFF), (-FAR_OFF, FAR_OFF)], 0., 'Loam', 'Loam', -1.5, 'Town', 'C'),
-    zone('Outside plain', [(1400, -FAR_OFF), (FAR_OFF, -FAR_OFF), (FAR_OFF, FAR_OFF), (-675, FAR_OFF), (-675, 3000), (1400, 3000)], FAR, 'Loam', 'Loam', -1.5, 'River', 'C'),
-    zone('Outside banks, south', box(505, 1400, -3000, -900), bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=16, water=-9.6),
-    zone('Outside banks, north', [*BEND[::-1], (1400, 1100), (1400, 3000)], bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=20, water=-9.6),
-    zone('Outside river bed, south', box(505, 1090, -FAR_OFF, -3000), -11.8, 'Alluvial silt', 'Loam', -1.5, 'River', 'C'),
-    zone('Outside plain, south', box(1090, 1400, -FAR_OFF, -3000), FAR, 'Loam', 'Loam', -1.5, 'River', 'C'),
-    zone('Outside river bed, north', box(-1500, -675, 3000, FAR_OFF), -11.8, 'Alluvial silt', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside ground', [(505, -900), (-900, -900), (-900, 1100), *BEND, *rim(BEND[-1], on_rim(505))[1:]], 0., 'Loam', 'Loam', -1.5, 'Town', 'C'),
+    zone('Outside plain', [*rim(on_rim(1400), FAR_BANK[-1]), *FAR_BANK[-2::-1]], FAR, 'Loam', 'Loam', -1.5, 'River', 'C'),
+    zone('Outside banks, south', [*rim(on_rim(505), on_rim(1400), .15), (1400, -900), (505, -900)], bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=22, water=-9.6),
+    zone('Outside banks, north', [*BEND[::-1], *FAR_BANK, *rim(FAR_BANK[-1], BEND[-1], .15)[1:-1]], bank, 'Alluvial silt', 'Alluvial silt', -1.5, 'River', 'C', grid=20, water=-9.6),
     zone('Outside way to the Lahori Gate', [(-29, 65.7), (-21, 65.7), (-21, 79), (-92, 79), (-92, 4), (SQUARE_W, 4), (SQUARE_W, -4), (-84, -4), (-84, 71), (-29, 71)], 0., 'Flagstone', rank=2, part='Town', sure='D'),
     zone('Outside way to the Delhi Gate', [(104.1, -433), (104.1, -425), (88, -425), (88, -540), (FX - 4, -540), (FX - 4, SOUTH_SQ[2]), (FX + 4, SOUTH_SQ[2]), (FX + 4, -532), (96, -532), (96, -433)], 0., 'Flagstone', rank=2, part='Town', sure='D'),
     zone('Chandni Chowk, footways', box(CHOWK_END, SQUARE_W, -4.1, 4.1), .02, 'Flagstone', rank=2, part='Town', sure='C'),
@@ -991,7 +1001,7 @@ def shop_row(seed, wall, trim, upper, lobes):
     top = 8.95
     for i in range(n):
         x, Y = (i - (n - 1) / 2) * B, 2.8
-        o = Opening(1.42, 7.35, .62, (x - B / 2, x + B / 2, top), x=x, sill=5.42, lobes=5 if lobes else 7, steps=3)
+        o = Opening(1.42, 7.35, .62, (x - B / 2, x + B / 2, top - .3), x=x, sill=5.42, lobes=5 if lobes else 7, steps=3)
         c.sheet([o.edge(Y), o.ring(Y, .20)], upper)
         c.sheet([o.ring(Y, .20), o.ring(Y - .05, .18), o.ring(Y - .05, .03), o.ring(Y)], trim)
         c.sheet([o.ring(Y), o.ring(Y + .28)], upper)
@@ -1726,8 +1736,8 @@ def far_bank(b, put, rng):
         b.tree(x, y, FAR, 'broad', rng.uniform(1., 1.7), 'Supposition/Far bank/Trees', 'River')
     for x, y, r, k in ((1236, 250, .3, 0), (1262, 300, .5, 1), (1290, -330, -.2, 2), (1330, -300, .1, 0)):
         b.put(f'Outside quarter {k}', x, y, FAR - .2, r, .9, 'Supposition/Far bank', 'River', 'D')
-    b.water('Outside river, south', box(505, 1135, -FAR_OFF, -900), -9.6, 'Supposition/Far bank', 'River', 'C')
-    b.water('Outside river, north', [(-515, 1100), (1090, 1100), (1090, 1500), (-675, 3000), (-675, FAR_OFF), (-1500, FAR_OFF), *BEND[:0:-1]], -9.6, 'Supposition/Far bank', 'River', 'C')
+    b.water('Outside river, south', [on_rim(505), on_rim(1135), (1135, -900), (505, -900)], -9.6, 'Supposition/Far bank', 'River', 'C')
+    b.water('Outside river, north', [(-515, 1100), (1130, 1100), *((far_shore(y) + 60, y) for y in range(1400, 7800, 400)), on_rim(-4430), *BEND[:0:-1]], -9.6, 'Supposition/Far bank', 'River', 'C')
 
 
 # ---------------------------------------------------------------- all together

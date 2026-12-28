@@ -561,8 +561,8 @@ class Court:
         for x, y in spots:
             s.put(shape, x, y, z, r, size)
 
-    def tree(s, x, y, size=.4, kind='broad', z=0.):
-        if 0 <= z < .3 and (z or s.paved):
+    def tree(s, x, y, size=.4, kind='broad', z=0., pit=False):
+        if pit or 0 <= z < .3 and (z or s.paved):
             s.count += 1
             for r, up, mat, rank in ((.8 if kind == 'broad' else .6, .12, 'Agra', 8), (.62 if kind == 'broad' else .44, .05, 'Loam', 8.1)):
                 s.lay(f'tree pit {s.count} {mat}', R(x - r, x + r, y - r, y + r), z + up, mat, rank)
@@ -690,10 +690,19 @@ def lane_wall(k, p, q, h, m=PLASTER, base=RED, holes=(), t=.6, pitch=7 * G, foot
     """An outer wall from p to q, seen from the lane on its left: red foot, sunk panels, high grilled windows, string course and coping."""
     L, r = math.dist(p, q), atan2(q[1] - p[1], q[0] - p[0])
     with moved(k, p[0], p[1], r):
-        wall(k, m, 0, L, -t / 2, t, -.1, h + .1, [(x, w, 0, sp + .1, ri, None) for x, w, sp, ri in holes], None, 7)
-        for u in (h - 1.0, h - .16):
-            k.box(base, L / 2, -t / 2, u, L + .06, t + .14, .1)
-        k.box(m, L / 2, -t / 2, h - .06, L + .1, t + .2, .1)
+        pieces, at, held = [], 0., []                               # a low wall rises over its gates, and its string course stops beside them
+        for hole in sorted(holes):
+            x, w, sp, ri = hole
+            if sp + ri + 1.3 < h:
+                held.append(hole)
+                continue
+            pieces += [(at, x - w / 2 - .7, h, held), (x - w / 2 - .7, x + w / 2 + .7, max(h + .3, sp + ri + .75), [hole])]
+            at, held = x + w / 2 + .7, []
+        for a, e, H, inside in pieces + [(at, L, h, held)]:
+            wall(k, m, a, e, -t / 2, t, -.1, H + .1, [(x, w, 0, sp + .1, ri, None) for x, w, sp, ri in inside], None, 7)
+            for u in (H - .16,) if H > h else (H - 1.0, H - .16):
+                k.box(base, (a + e) / 2, -t / 2, u, e - a + .06, t + .14, .1)
+            k.box(m, (a + e) / 2, -t / 2, H - .06, e - a + .1, t + .2, .1)
         at, runs = 0., []
         for a, e in [*sorted((x - w / 2 - 1.1, x + w / 2 + 1.1) for x, w, _s, _r in holes), (L, L)]:
             if a - at > 1.:
@@ -1054,11 +1063,9 @@ def _(k, cs):
     for i, c in enumerate(cs):
         w, x0, f, b_ = 1.55, -3.55 + 1.82 * i, 2.4 + rng.uniform(-.5, .6), 1.8 + rng.uniform(-.4, .9)
         def at(u, v, x0=x0, f=f, b_=b_, w=w, i=i):
-            L = f + b_
-            t = v * L
-            drop, y = (f - t, -1) if t < f else (t - f, 1)
-            fold = .055 * sin(u * 19 + i) * min(1., drop) + .05 * sin(v * 5 + u * 3)
-            return x0 + u * w * (1 - .04 * sin(pi * v)), y * (.05 + .06 * drop) + fold, 3.56 - drop
+            drop, y = (f * (1 - 2 * v), -1) if v < .55 else (b_ * (v - .6) / .4, 1)      # flat over the pole, then down on both sides
+            fold = (.055 * sin(u * 19 + i) + .05 * sin(v * 5 + u * 3)) * min(1., drop)
+            return x0 + u * w * (1 - .04 * sin(pi * v)), y * (.06 + .06 * drop) + fold, 3.56 - drop
         cloth(k, SILK[c], at, 14, 10)
 
 
@@ -1086,7 +1093,7 @@ def _(k, c):
     k.lat(RED, 0, 0, 0, [(.95, 0), (.95, .62), (1.02, .64), (1.02, .74), (.78, .74), (.76, .5)], 18)
     k.lat(SILK[c], 0, 0, .56, [(.77, 0), (0, .004)], 18)
     k.lat(K.dirt, 0, 0, 0, [(1.35, 0), (1.2, .02), (.95, .03)], 18)
-    k.rod(WOOD, (.3, -.6, .5), (.85, .5, 1.5), .03, n=5)
+    k.rod(WOOD, (-.6, -.1, .16), (1.5, .2, 1.13), .03, n=5)         # stirring pole, resting on the rim
 
 
 @shape('Timber stack')
@@ -1583,9 +1590,12 @@ def _(k):
         with moved(k, s * 1.62, 0, s * pi / 2, 3.2):
             corbel(k, RED, 0, 0, 0, .55, .45, .2)
     k.box(PALE, 0, 0, 3.2, 4.0, .3, .26)
-    k.rod(WOOD, (0, -.28, 2.95), (0, .28, 2.95), .16, n=12)
-    k.rod(CREAM, (.15, 0, 2.95), (.15, 0, .5), .014, n=4)
-    jar(k, COPPER, .15, 0, .15, .5, 10)
+    k.rod(WOOD, (-1.5, 0, 2.9), (1.5, 0, 2.9), .035, n=8)           # axle from post to post, the drum on it
+    k.rod(WOOD, (-.28, 0, 2.9), (.28, 0, 2.9), .16, n=12)
+    for s in (-1, 1):
+        k.rod(OCHRE, (s * .28, 0, 2.9), (s * .285, 0, 2.9), .16, .01, n=12)
+    k.rod(CREAM, (0, -.165, 2.9), (0, -.165, .5), .014, n=4)
+    jar(k, COPPER, 0, -.165, .15, .5, 10)
     for i in range(3):
         k.box(PALE, 2.6 + .7 * (i % 2), -.8 + .8 * i, -.02, .8, .6, .16)
     jar(k, COPPER, -2.0, .8, .3, .5, 10)
@@ -2040,14 +2050,12 @@ def _(k):
         lane_wall(k, (a, 3.2), (e, 3.2), 4.6)
         lane_wall(k, (e, -3.2), (a, -3.2), 4.6)
         lane_wall(k, *(((66.5, 3.2), (66.5, -3.2)) if s > 0 else ((-66.5, -3.2), (-66.5, 3.2))), 4.6, holes=[(3.2, 2.0, 2.1, .8)])
-        lights = sorted(s * (10 + 6.6 * i) for i in range(9))       # openings in the roof, with a kerb round them against the rain
-        for lo, hi in zip([a, *(x + .7 for x in lights)], [*(x - .7 for x in lights), e]):
-            roof(k, lo, hi, -3, 3, 4.0)
-        for x in lights:
-            for q in (-1, 1):
-                roof(k, x - .7, x + .7, *sorted((q * .7, q * 3)), 4.0)
-                k.box(RED, x, q * .8, 4.2, 1.8, .2, .22)
-                k.box(RED, x + q * .8, 0, 4.2, .2, 1.4, .22)
+        for q in (-1, 1):                                           # walled in on both sides and open to the sky
+            with moved(k, (a + e) / 2, q * 2.6, 0 if q > 0 else pi):
+                k.box(RED, 0, -.03, -.1, e - a, .06, 1.0)
+                k.box(RED, 0, -.04, 3.6, e - a, .08, .1)
+                for i in range(18):
+                    panel(k, RED, (i - 8.5) * (e - a) / 18, 1.15, 1.7, 2.15, -.01, -1, .1, .06, *((VINES,) if i % 3 == 1 else ()))
     R8 = 6.6
     for i in range(8):
         a = i * pi / 4 + pi / 8
@@ -2318,7 +2326,7 @@ SERVANTS.plan(hf=.3, gates=[('N', 0, 2.4, 2.1, .8, .5)], court='Loam', floor='Fl
 SERVANTS.lay('way in', R(-1.6, 1.6, 3.2, 24.5), .02, 'Flagstone', 3)
 SERVANTS.lay('long platform', R(-11, 11, -3.2, 3.2), .45, 'Flagstone', 3, 'Dholpur')
 for x in (-8, 0, 8):
-    SERVANTS.tree(x, 0, .95, z=.45)
+    SERVANTS.tree(x, 0, .95, z=.45, pit=True)
 SERVANTS.put('Well', -10, 12)
 SERVANTS.pool(R(-1.5, 6, 10.6, 13.6), 0, .5, .4, .35, 'Dholpur')
 SERVANTS.row('Roof bed', [(-13.5, -11), (-10.5, -13), (14.5, -5), (14.5, 9.4)], 0, .3)
@@ -2367,7 +2375,7 @@ def _(k):
     with moved(k, -20.95, 0, pi / 2):
         head(k, GILT, MARBLE, 0, 0, 2.6, 1.6, .9, 1.4, .3, 9, 4, RICH)
         k.box(MARBLE, 0, .12, .6, 1.6, .04, 3)
-        panel(k, MARBLE, 0, .75, 1.3, 1.6, .10, -1, .06, .03, FLORA)
+        panel(k, MARBLE, 0, .75, 1.3, 1.6, .10, -1, .06, .03, FLORA, True)
         for s in (-1, 1):
             k.lat(MARBLE, s * .95, -.1, .6, [(.14, 0), (.09, .2), (.08, 1.8), (.14, 2.0)], 10)
     for i in range(3):                                              # the three steps of the preacher
@@ -2613,7 +2621,7 @@ TAILORS.lay('cross walk', R(-20, 18, -1.6, 1.6), .02, 'Paving', 3)
 TAILORS.lay('platform', R(-9, 5, -20, -6), .45, 'Flagstone', 3, 'Dholpur')
 TAILORS.pool(R(-4, 0, -15, -11), .45, .6, .35, .2, rank=5)
 for x, y in ((-6.6, -8.6), (2.6, -8.6), (-6.6, -17.4), (2.6, -17.4)):
-    TAILORS.tree(x, y, .7, z=.45)
+    TAILORS.tree(x, y, .7, z=.45, pit=True)
 TAILORS.put('Awning red', -2, 5.5, 0)
 TAILORS.put('Awning gold', -2, -26, 0)
 TAILORS.put('Cloth rolls', -2.6, 5.6)
@@ -2658,7 +2666,7 @@ for s in (-1, 1):
     SMITHS.tree(s * 13, -5, .5, 'cypress')
     SMITHS.put('Flower jar', s * 5.6, -7.6)
     SMITHS.put('Weapon rack', s * 9.4, 10, 0, s * pi / 2)
-SMITHS.row('Chhatri', [(x, 10 + y) for x in (-3.7, 3.7) for y in (-3.7, 3.7)], 6.25, 0, .58)
+SMITHS.row('Chhatri', [(x, 10 + y) for x in (-3.2, 3.2) for y in (-3.2, 3.2)], 6.25, 0, .58)
 terrace(SMITHS, 23, ['Stair head', 'Awning red', 'Stair head', 'Roof bed'])
 
 
@@ -2985,7 +2993,7 @@ def _(k):
     w, H, D = 10 * G, 8.4, 11.4
     for s in (-1, 1):
         k.box(PALE, s * w / 2, .45, -.3, 2.5 / 2 + .02, 1.5, 4.4) if s < 0 else None
-        k.box(PLASTER, s * (w / 2 - .62), D / 2 + .4, -.3, .1, D - 1.06, 8.6)
+        k.box(PLASTER, s * (w / 2 - .62), D / 2 + .235, -.3, .1, D - .73, 8.6)
         for z, h in ((.4, 1.4), (2.0, 1.8)):
             panel(k, RED, s * (w / 2 - .98), z, .7, h, -.02, -1, .07, .04)
         k.box(PALE, s * (w / 2 - .98), .3, -.3, .74, .7, 4.4)

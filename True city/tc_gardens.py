@@ -533,9 +533,9 @@ def column(k, m, trim, h, r, H=None, square=None):
                         (.80 * r, h - 1.02), (.98 * r, h - .97), (.98 * r, h - .90), (.80 * r, h - .85), (.94 * r, h - .72), (1.32 * r, h - .52), (1.42 * r, h - .40)], 12)
     for i in range(12):                                             # leaves round the vase and under the capital
         a = i * tau / 12
-        for z0, z1, r0, r1, wide in ((.30, .74, 1.30, 1.36, .30), (h - .62, h - .24, .96, 1.52, .26)):
+        for z0, z1, low, middle, high, wide in ((.30, .74, 1.02, 1.49, 1.30, .30), (h - .62, h - .24, .80, 1.16, 1.50, .26)):
             u, v = (cos(a), sin(a)), (-sin(a), cos(a))
-            p = [(r * (q * u[0] + s * wide * v[0]), r * (q * u[1] + s * wide * v[1]), z) for q, s, z in ((r0 + .06, 0, z0), (r0 * .5 + r1 * .5 + .14, 1, (z0 + z1) / 2), (r1 + .10, 0, z1), (r0 * .5 + r1 * .5 + .14, -1, (z0 + z1) / 2))]
+            p = [(r * (q * u[0] + s * wide * v[0]), r * (q * u[1] + s * wide * v[1]), z) for q, s, z in ((low, 0, z0), (middle, 1, (z0 + z1) / 2), (high, 0, z1), (middle, -1, (z0 + z1) / 2))]
             k.face(m, *p)
     k.box(m, 0, 0, h - .22, d * .98, d * .98, .06)
     k.box(trim, 0, 0, h - .16, d * 1.06, d * 1.06, .04)
@@ -849,6 +849,8 @@ def great_tank(b):
     for ax, ay, p, q in ((1, 0, CX + TX, HX1), (-1, 0, CX - TX, HX0), (0, 1, CY + TY, CYB), (0, -1, CY - TY, CYA)):
         for i in range(30):
             t = p + (q - p) * (i + .7) / 30.4
+            if abs(t - (CX if ax else CY) - (SIDE if ax + ay > 0 else -SIDE)) < 2 * G + .3:
+                continue                                            # here the bridge crosses
             b.put('Garden | fountain jet', t if ax else CX, t if ay else CY, WALK - .06, i, 1.05, 'Hayat Bakhsh/Channels', '15b', 'B')
         for s in (-1, 1):                                           # stars let into the walks
             for i in range(6):
@@ -1111,6 +1113,7 @@ def terrace(b):
         W, D = 2 * SW + 1.2, 3 * G
         k.box(k.w, 0, 0, .05, W, D, .16)
         for s in (-1, 1):
+            k.box(k.w, s * (W / 2 - .12), 0, -.05, .22, D - .08, .12)   # a stone under each end
             k.box(k.w, 0, s * (D / 2 - .07), .21, W, .14, .10)
             k.box(k.iv, 0, s * (D / 2 - .07), .62, W + .1, .18, .08)
             for i in range(9):
@@ -1201,9 +1204,11 @@ def rang_water(b):
     for i in range(5):
         for j in range(5):
             b.put('Garden | fountain jet', cx + (i - 2) * hx * .4, cy + (j - 2) * hy * .4, z - .1, i, 1.5 if i == j == 2 else 1.25, col, '7b', 'B')
-    for p, q in ((x0 + 1, cx - hx - 1), (cx + hx + 1.4, x1 - 5)):
-        for i in range(25):
-            b.put('Garden | fountain jet', p + (q - p) * i / 24, cy, z - .06, i, .85, col, '7a', 'B')
+    for p, q in ((x0 + 2.1, cx - hx - 1), (cx + hx + 1.4, x1 - 5)):
+        for x in (p + (q - p) * i / 24 for i in range(25)):
+            if min(abs(x - 387), abs(x - 446)) < 1.4:               # under the slabs
+                continue
+            b.put('Garden | fountain jet', x, cy, z - .06, x, .85, col, '7a', 'B')
     lip = floor('7') - .06                                          # the water leaves the palace just under its floor
     for name in ('Garden | candle niches', 'Garden | falling water'):
         b.add(b.mesh(name), Matrix.Translation((x1 - .36, cy, z - .12)) @ Matrix.Rotation(-Q, 4, 'Z') @ Matrix.Diagonal((3.0 / 3.76, 1, (lip - z + .12) / 1.2, 1)), col, '7b', 'A')
@@ -1555,7 +1560,7 @@ def small_fountains(b):
     spots = [(0, 0, 1.9)] + [(r * .42 * cos(i * pi / 4), r * .42 * sin(i * pi / 4), 1.4) for i in range(8)] + [(r * .82 * cos((i + .5) * pi / 8), r * .82 * sin((i + .5) * pi / 8), 1.15) for i in range(16)]
     for x, y, s in spots:                                           # 25 fountains (Waris)
         b.put('Garden | fountain jet', cx + x, cy + y, z - .12, x, s, col, '12b', 'B')
-    for i in range(5):
+    for i in range(4):
         b.put('Garden | fountain jet', cx + r + 3 + i * 3.6, cy, z - .06, i, .8, col, '12a', 'D')
     for name in ('Garden | candle niches', 'Garden | falling water'):      # the water comes out of the palace
         b.add(b.mesh(name), Matrix.Translation((extent(shape('12a'))[1], cy, z - .1)) @ Matrix.Rotation(-Q, 4, 'Z') @ Matrix.Diagonal((.44, 1, (floor('12') - z) / 1.2, 1)), col, '12a', 'D')
@@ -1566,7 +1571,9 @@ def small_fountains(b):
     cx, cy, _, _, ya, yb, *_ = shape('17a')
     for s, end in ((-1, ya), (1, yb)):
         for i in range(6):
-            b.put('Garden | fountain jet', cx, cy + (end - cy) * (.24 + .14 * i), floor('17') - .06, i, 1.05, 'Moonlight garden/Water', '17a', 'D')
+            y = cy + (end - cy) * (.24 + .14 * i)
+            if min(abs(y - 199), abs(y - 251)) > 1.7:               # not under the slabs
+                b.put('Garden | fountain jet', cx, y, floor('17') - .06, i, 1.05, 'Moonlight garden/Water', '17a', 'D')
     y = mid(shape('18'))[1]
     for i in range(6):
         b.put('Garden | fountain jet', 204 + i * 13.6, y, floor('18') - .06, i, .9, 'Moonlight garden/Water', '18', 'D')
@@ -1594,7 +1601,7 @@ def stream_mouths(b):
         k.box(k.w, 0, .42, .62, w, .05, .05)
     for s in (-1, 1):                                               # both ends of the Rang Mahal
         b.put('Garden | mouth of the stream', SX, s * 23.82, RZ + .03, 0 if s < 0 else pi, 1, 'Supposition/Gardens/Mouths of the stream', '22b', 'D')
-        b.water(f'Garden stream mouth {s}', box(SX, s * 23.37, 2 * SW, .9), RZ + .075, 'Supposition/Gardens/Mouths of the stream', '22b', 'D')
+        b.water(f'Garden stream mouth {s}', box(SX, s * 23.74, 2 * SW, 1.66), RZ + .092, 'Supposition/Gardens/Mouths of the stream', '22b', 'D')
 
 
 def build(b):

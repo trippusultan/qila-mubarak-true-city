@@ -93,6 +93,18 @@ def set_suppositions_apart(b):
     return len(apart)
 
 
+def plain_paths():
+    """The file goes to other people: no folder of the computer it was built on stays in it. The pictures are packed."""
+    for image in [i for i in bpy.data.images if i.packed_file]:
+        image.filepath = '//assets/' + bpy.path.basename(image.filepath)
+        for packed in image.packed_files:
+            packed.filepath = image.filepath
+    for space in [sp for screen in bpy.data.screens for area in screen.areas for sp in area.spaces]:
+        if space.type == 'FILE_BROWSER' and space.params:
+            space.params.directory = b'/' * 500                     # the field keeps what stood behind a shorter text
+            space.params.directory = b'//'
+
+
 def main():
     out, *rest = sys.argv[sys.argv.index('--') + 1:]
     out = os.path.abspath(out)
@@ -145,6 +157,7 @@ def main():
     if os.path.normcase(out) == os.path.normcase(tc_stock.SOURCE):
         raise SystemExit('that is the present model')
     s.render.filepath = '//Renders/'
+    plain_paths()
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
     print(f'SAVED {out}, {os.path.getsize(out) / 1e6:.0f} MB, {time.time() - start:.0f} s')

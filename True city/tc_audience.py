@@ -1512,7 +1512,8 @@ def gallery(b, put, fronts, bays, w, L, deep):
         if min(abs(u - q * .985) for q in (-LINES[1], -LINES[0], LINES[0], LINES[1])) > .4:
             st.box((u * .985 - .06, BACK + .6, 13.0), (u * .985 + .06, deep - BACK - .6, 13.09), PALE)
     eave = lambda edge, wall: [(0, wall - .16), (1.25, edge - .05), (1.30, edge - .04), (1.30, edge + .06), (1.25, edge + .08), (0, wall + .04)]
-    west = [(-L + .02, deep - BACK), (-L + .02, BACK), (L - .02, BACK), (L - .02, deep - BACK)]
+    far = deep - BACK - .03                                         # stops short of the face of the east wall
+    west = [(-L + .02, far), (-L + .02, BACK), (L - .02, BACK), (L - .02, far)]
     st.sweep(west, eave(13.55, 13.98), 0, ends=True)
     st.sweep(west, [(0, 13.94), (.06, 13.96), (.06, W_EDGE), (-.35, W_EDGE), (-.35, ROOF_)], PALE, ends=True)
     put(st.done('Drum roof'), fronts[0], 'B')

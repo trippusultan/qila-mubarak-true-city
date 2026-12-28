@@ -1,8 +1,10 @@
-"""overlaps.py : visible faces that lie in exactly the same plane and look the same way. Cycles shades such places black.
+"""overlaps.py : visible faces that lie in exactly the same plane. Cycles shades such places black, or picks one of the two at random.
 
     blender -b "<the city>.blend" --factory-startup -P overlaps.py [-- report.csv]      lists them, and exits with 1 if there are any
 
-build.py calls part_overlaps(), which sets the larger face of every such pair back by a millimetre and a half.
+build.py calls part_overlaps(). It first takes out every face that others of the same stone cover whole, as where a strip folds back over itself
+because the small curves of an arch swing back below their own spandrel; then it sets the larger face of every pair back by a millimetre and a half. Two faces that look opposite ways come forward instead, so that from
+either side the one that looks at the viewer is seen.
 """
 import csv
 import sys
@@ -41,24 +43,29 @@ def big_faces(me, least):
     big = np.nonzero(area > least)[0]
     size = total[big]
     loops = np.repeat(start[big] - np.concatenate([[0], np.cumsum(size)[:-1]]), size) + np.arange(size.sum()) if len(big) else big
-    return big, normal.reshape(-1, 3)[big], size, co.reshape(-1, 3)[ix[loops]], ix[loops]
+    return big, normal.reshape(-1, 3)[big], size, co.reshape(-1, 3)[ix[loops]]
+
+
+def half(poly, a, b):
+    """The part of a flat outline to the left of the line from a to b."""
+    (x0, y0), (x1, y1) = a, b
+    side, out = [(x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) for x, y in poly], []
+    for i, (p, s) in enumerate(zip(poly, side)):
+        q, r = poly[i - 1], side[i - 1]
+        if (s >= 0) != (r >= 0):
+            t = r / (r - s)
+            out.append((q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t))
+        if s >= 0:
+            out.append(p)
+    return np.array(out) if len(out) > 2 else None
 
 
 def cut(poly, clip):
     """The part of one flat outline inside another that bulges outwards everywhere (Sutherland and Hodgman)."""
-    for (x0, y0), (x1, y1) in zip(clip, clip[1:] + clip[:1]):
-        side = [(x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) for x, y in poly]
-        out = []
-        for i, (p, a) in enumerate(zip(poly, side)):
-            q, b = poly[i - 1], side[i - 1]
-            if (a >= 0) != (b >= 0):
-                t = b / (b - a)
-                out.append((q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t))
-            if a >= 0:
-                out.append(p)
-        poly = out
-        if len(poly) < 3:
+    for a, b in zip(clip, clip[1:] + clip[:1]):
+        if (poly := half(poly, a, b)) is None:
             return None
+        poly = poly.tolist()
     return np.array(poly)
 
 
@@ -66,26 +73,29 @@ def size_of(p): return .5 * float(np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.rol
 
 
 class Faces:
-    """All larger faces of some objects: each mesh for itself when `apart`, or else one object against another in the world."""
+    """All larger faces of some objects: each mesh for itself when `apart`, or else one object against another in the world.
+    Within a mesh faces also meet when they look opposite ways: N then points the same way for both, and `back` tells them apart."""
 
     def __init__(self, obs, least, apart=False):
-        self.obs, store, N, count, P, owner, index, corner = [], {}, [], [], [], [], [], []
+        self.obs, store, N, count, P, owner, index = [], {}, [], [], [], [], []
         for ob in obs:
             if ob.data in store and apart:
                 continue
             if ob.data not in store:
                 store[ob.data] = big_faces(ob.data, least)
-            f, n, k, co, ix = store[ob.data]
+            f, n, k, co = store[ob.data]
             if not len(k):
                 continue
             if not apart:
                 M = np.array(ob.matrix_world)
                 n, co = n @ np.linalg.inv(M[:3, :3]), co @ M[:3, :3].T + M[:3, 3]
-            for a, b in zip((N, count, P, owner, index, corner), (n, k, co, np.full(len(k), len(self.obs)), f, ix)):
+            for a, b in zip((N, count, P, owner, index), (n, k, co, np.full(len(k), len(self.obs)), f)):
                 a.append(b)
             self.obs.append(ob)
-        self.N, self.count, self.P, self.owner, self.index, self.corner = (np.concatenate(a) for a in (N, count, P, owner, index, corner))
+        self.N, self.count, self.P, self.owner, self.index = (np.concatenate(a) for a in (N, count, P, owner, index))
         self.N /= np.linalg.norm(self.N, axis=1)[:, None]
+        self.back = apart & (self.N @ np.array([1, .1, .01]) < 0)
+        self.N[self.back] *= -1
         self.begin = np.concatenate([[0], np.cumsum(self.count)[:-1]])
         self.apart = apart
 
@@ -130,8 +140,6 @@ class Faces:
             for i, j, shared, at in zip(I[both & big], J[both & big], room[both & big], ((x0 + x1) / 2)[both & big]):
                 yield i, j, float(shared), U[i] * at[0] + V[i] * at[1] + way[i] * float(P[begin[i]] @ way[i])
             for i, j in zip(I[~both & big], J[~both & big]):
-                if self.apart and not set(self.corner[begin[i]:begin[i] + count[i]].tolist()).isdisjoint(self.corner[begin[j]:begin[j] + count[j]].tolist()):
-                    continue                                        # neighbours in one sheet
                 p, q = (i, j) if bulges[j] else (j, i)
                 if not bulges[q]:
                     continue                                        # two hollow outlines in one plane: rare, and left out
@@ -140,6 +148,57 @@ class Faces:
                     continue
                 at = c.mean(0)
                 yield i, j, shared, U[i] * at[0] + V[i] * at[1] + way[i] * float(P[begin[i]] @ way[i])
+
+
+    def meetings(self, common):
+        """The pairs without those where two solid pieces of one shape only touch, so that neither side can be seen."""
+        trees = {}
+        for i, j, shared, at in self.pairs(common):
+            if self.back[i] != self.back[j]:
+                me, n = self.obs[self.owner[i]].data, Vector(self.N[i])
+                if me not in trees:
+                    bm = bmesh.new()
+                    bm.from_mesh(me)
+                    trees[me] = BVHTree.FromBMesh(bm)
+                    bm.free()
+                hits = [(w, trees[me].ray_cast(Vector(at) + w * .02, w)[1]) for w in (n, -n)]
+                if all(m is not None and m.dot(w) > 0 for w, m in hits):
+                    continue
+            yield i, j, shared, at
+
+    def outline(self, f, axes):
+        """A face as a flat outline, counter-clockwise."""
+        p = self.P[self.begin[f]:self.begin[f] + self.count[f]][:, axes].astype(float)
+        return p if size_of(p) > 0 else p[::-1]
+
+    def covered(self, f, others):
+        """Whether the others together hide the whole of a face in their plane. Hollow outlines do not count as cover."""
+        axes = [a for a in range(3) if a != np.argmax(np.abs(self.N[f]))]
+        ring = self.outline(f, axes)
+        return uncovered(ring, [self.outline(g, axes) for g in others]) < np.linalg.norm(ring - np.roll(ring, 1, 0), axis=1).sum() * 2e-4
+
+
+def uncovered(ring, others):
+    """What the others leave of a flat outline, in square metres: everything outside each edge of each cover is kept, the rest is hidden."""
+    left = [ring.tolist()]
+    for cover in others:
+        ahead = np.roll(cover, -1, 0) - cover
+        if (np.cross(np.c_[ahead, ahead[:, 0] * 0], np.c_[np.roll(ahead, -1, 0), ahead[:, 0] * 0])[:, 2] < -1e-6).any():
+            continue
+        parts = left
+        left = []
+        for whole in parts:
+            part, rest = whole, []
+            for a, b in zip(cover, np.roll(cover, -1, 0)):
+                if np.hypot(*(b - a)) < 1e-6:
+                    continue                                        # a corner that stands twice
+                rest += [out.tolist()] if (out := half(part, b, a)) is not None and abs(size_of(out)) > 1e-10 else []
+                if (part := half(part, a, b)) is None or abs(size_of(part)) < 1e-10:
+                    rest = [whole]                                  # the cover lies beside it: do not cut it up
+                    break
+                part = part.tolist()
+            left += rest
+    return sum(abs(size_of(np.array(p))) for p in left)
 
 
 def levels(size, meets):
@@ -151,16 +210,33 @@ def levels(size, meets):
     return out
 
 
-def part_once(faces, common):
+def forward(level, meets, facing):
+    """How many steps faces come forward: a whole group that meets, if any two in it look opposite ways, far enough to pass each other."""
+    out, todo = {}, set(facing)
+    while todo:
+        group, look = set(), [todo.pop()]
+        while look:
+            if (a := look.pop()) not in group:
+                group.add(a)
+                look += (meets.get(a, set()) | facing.get(a, set())) - group
+        todo -= group
+        out.update(dict.fromkeys(group, max(level[a] for a in group) + .5))
+    return out
+
+
+def part_once(faces, common, step=STEP):
     """Sets faces back; where one face of a shape meets itself in another copy, that copy goes back instead."""
     mesh, name = {ob.data.name: ob.data for ob in faces.obs}, [ob.data.name for ob in faces.obs]
-    size, meets, crowd, axes = {}, defaultdict(set), defaultdict(set), defaultdict(list)
-    for i, j, _shared, _at in faces.pairs(common):
+    size, meets, facing, crowd, axes = {}, defaultdict(set), defaultdict(set), defaultdict(set), defaultdict(list)
+    for i, j, _shared, _at in faces.meetings(common):
         a, b = ((name[faces.owner[f]], int(faces.index[f])) for f in (i, j))
         if a != b:
             size[a], size[b] = (mesh[m].polygons[f].area for m, f in (a, b))
-            meets[a].add(b)
-            meets[b].add(a)
+            opposite = faces.back[i] != faces.back[j]
+            for f, g in ((a, b), (b, a)):
+                meets[f] |= set() if opposite else {g}
+                if opposite:
+                    facing[f].add(g)
             continue
         a, b, n = faces.owner[i], faces.owner[j], Vector(faces.N[i])
         crowd[a].add(b)
@@ -168,9 +244,10 @@ def part_once(faces, common):
         for ob in (a, b):
             if all(abs(n.dot(m)) < .7 for m in axes[ob]):
                 axes[ob].append(n if n.dot((1, .1, .01)) > 0 else -n)
-    back = defaultdict(list)
-    for (m, f), k in levels(size, meets).items():
-        if k:
+    back, level = defaultdict(list), levels(size, meets)
+    ahead = forward(level, meets, facing)
+    for (m, f), k in level.items():
+        if k := k - ahead.get((m, f), 0):
             back[m].append((f, k))
     for m, todo in back.items():
         bm = bmesh.new()
@@ -178,7 +255,7 @@ def part_once(faces, common):
         bm.faces.ensure_lookup_table()
         for f, k in todo:
             face = bm.faces[f]
-            way = face.normal * STEP * k
+            way = face.normal * step * k
             for loop in face.loops:                                 # with corners of its own the face leaves its neighbours in place
                 if len(loop.vert.link_loops) > 1:
                     bmesh.utils.loop_separate(loop)
@@ -187,16 +264,42 @@ def part_once(faces, common):
         bm.to_mesh(mesh[m])
         bm.free()
     for ob, k in levels(defaultdict(int), crowd).items():
-        faces.obs[ob].location += sum(axes[ob], Vector()) * STEP * k
+        faces.obs[ob].location += sum(axes[ob], Vector()) * step * k
     bpy.context.view_layer.update()
-    return sum(map(len, meets.values())) // 2 + sum(map(len, crowd.values())) // 2
+    return sum(len(s) for kind in (meets, facing, crowd) for s in kind.values()) // 2
+
+
+def unfold(obs):
+    """Takes out every face that the rest of its shape covers whole with the same stone, the smallest first; returns their number."""
+    F = Faces(obs, .01, True)
+    mates, gone, out = defaultdict(set), set(), defaultdict(list)
+
+    def of(f): return F.obs[F.owner[f]].data.polygons[F.index[f]]
+    for i, j, _shared, _at in F.meetings(.002):
+        if of(i).material_index == of(j).material_index:
+            mates[i].add(j)
+            mates[j].add(i)
+    for f in sorted(mates, key=lambda f: of(f).area):
+        if F.covered(f, mates[f] - gone):
+            gone.add(f)
+            out[F.obs[F.owner[f]].data].append(F.index[f])
+    for me, faces in out.items():
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[f] for f in faces], context='FACES')
+        bm.to_mesh(me)
+        bm.free()
+    bpy.context.view_layer.update()
+    return len(gone)
 
 
 def part_overlaps(scene):
-    """Inside each shape, then between shapes, and again until nothing meets; returns the number of pairs met in each round."""
+    """Folds first, then inside each shape, then between shapes, and again until nothing meets; returns the number of pairs met in each round."""
     met = []
-    for _round in range(4):
-        met += [part_once(Faces(shapes(scene), least, apart), common) for apart, least, common in ((True, .02, .004), (False, .08, .02))]
+    print('faces that others cover, taken out:', unfold(shapes(scene)), flush=True)
+    for turn in range(6):                                           # every other time by half a step more, to end up between faces already set back
+        met += [part_once(Faces(shapes(scene), least, apart), common, STEP * (1 + turn % 2 / 2)) for apart, least, common in ((True, .02, .004), (False, .08, .02))]
         if not sum(met[-2:]):
             break
     return met
@@ -207,13 +310,15 @@ def report(scene, path=None):
     world = Faces(obs, .25)
     tree = BVHTree.FromPolygons(world.P.tolist(), [range(a, a + n) for a, n in zip(world.begin.tolist(), world.count.tolist())])
     area, spots = defaultdict(float), defaultdict(list)
-    for faces in (Faces(obs, .25, True), world):
-        for i, j, shared, at in faces.pairs(.06):
+    for faces, common in ((Faces(obs, .02, True), .01), (world, .06)):
+        for i, j, shared, at in faces.meetings(common):
             A, B = (faces.obs[faces.owner[f]] for f in (i, j))
-            at, n = Vector(at), Vector(faces.N[i])
+            at, n, folded = Vector(at), Vector(-faces.N[i] if faces.back[i] else faces.N[i]), faces.back[i] != faces.back[j]
             if faces.apart:
                 at, n = A.matrix_world @ at, (A.matrix_world.to_3x3().inverted().transposed() @ n).normalized()
-            if tree.ray_cast(at + n * .02, n, .25)[0] or any(n.dot(m) < -.9 for _at, m, _f, _d in tree.find_nearest_range(at, .02)):
+            if folded and tree.ray_cast(at + n * .02, n, .25)[0]:
+                n = -n                                              # it may be open towards the other side
+            if tree.ray_cast(at + n * .02, n, .25)[0] or not folded and any(n.dot(m) < -.9 for _at, m, _f, _d in tree.find_nearest_range(at, .02)):
                 continue                                            # nobody can see it: something stands before it or lies against it
             below = tree.ray_cast(at + n * .02, Vector((0, 0, -1)))[1]
             if below is None or below.z < 0:
@@ -233,4 +338,15 @@ def report(scene, path=None):
 
 if __name__ == '__main__':
     assert levels({'a': 1, 'b': 2, 'c': 3}, {'a': {'b'}, 'b': {'a', 'c'}, 'c': {'b'}}) == {'a': 0, 'b': 1, 'c': 0}
+    trial = bpy.data.meshes.new('trial')                            # a strip to the right, back to the left, and on to the right again
+    trial.from_pydata([(x, 0, z) for x in (0, 2, 1, 3) for z in (0, 1)], [], [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5)])
+    assert unfold([bpy.data.objects.new('trial', trial)]) == 1 and len(trial.polygons) == 2
+    trial = bpy.data.meshes.new('trial')                            # a strip of 5 mm stands out from under the large face: both stay
+    trial.from_pydata([(x, 0, z) for x in (0, 2, 1.005, 2.005) for z in (0, 1)], [], [(0, 2, 3, 1), (4, 6, 7, 5)])
+    assert unfold([bpy.data.objects.new('trial', trial)]) == 0
+    trial = bpy.data.meshes.new('trial')                            # two sheets back to back, a small one before the first: all looked at in turn
+    trial.from_pydata([(x, y, 0) for a, b in ((0, 2), (1, 3), (.2, .8)) for x, y in ((a, 0), (b, 0), (b, 1), (a, 1))], [], [(0, 1, 2, 3), (7, 6, 5, 4), (8, 9, 10, 11)])
+    assert part_once(Faces([bpy.data.objects.new('trial', trial)], .02, True), .004) == 2
+    up, down, small = (p.center.z for p in trial.polygons)
+    assert small > up + NEAR and up > down + NEAR, (up, down, small)
     sys.exit(bool(report(bpy.context.scene, sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else None)))

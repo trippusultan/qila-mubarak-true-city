@@ -200,6 +200,24 @@ class Builder:
 
     # ---- planting
 
+    def roots(self):
+        """The spreading foot of a trunk; the old trees went into the ground like poles."""
+        name = PREFIX + 'Tree roots'
+        if name not in bpy.data.objects:
+            n, rings = 40, [(2.5, -.12), (1.9, .03), (1.45, .16), (1.18, .36), (1.02, .62), (.94, .8)]
+            pts = [(.23 * r * (1 + (r - .94) * .28 * math.cos(5 * a + math.sin(2 * a))) * math.cos(a), .23 * r * (1 + (r - .94) * .28 * math.cos(5 * a + math.sin(2 * a))) * math.sin(a), z)
+                   for r, z in rings for a in (math.tau * i / n for i in range(n))]
+            me = bpy.data.meshes.new(name)
+            me.from_pydata(pts, [], [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rings) - 1) for i in range(n)])
+            uv = me.uv_layers.new(name='Stone • metres')
+            for loop in me.loops:
+                x, y, z = pts[loop.vertex_index]
+                uv.data[loop.index].uv = math.atan2(y, x) * .23, z
+            me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+            me.materials.append(bpy.data.materials['MAT_Teak'])
+            bpy.data.objects.new(name, me)
+        return bpy.data.objects[name]
+
     def tree(self, x, y, z, kind='broad', s=1., col='Trees', part='', sure='D'):
         """A tree in full leaf. kind: 'broad' (about 9 m high at s = 1; orange trees s = .4, mangoes 1.2) or 'cypress' (about 9 m).
         Which of the crowns, and the turn and exact size, follow from the position, so every run gives the same garden."""
@@ -208,6 +226,8 @@ class Builder:
         if i not in self.crowns:
             c = self.crowns[i] = bpy.data.collections.new(PREFIX + f'Tree {i}')
             c.objects.link(next(o for o in bpy.data.objects if o.name.startswith(f'QM3 Tree Crown{i}')))
+            if i < 4:
+                c.objects.link(self.roots())
         ob = bpy.data.objects.new(PREFIX + ('Cypress' if i == 4 else 'Tree'), None)
         ob.instance_type, ob.instance_collection, ob.empty_display_size = 'COLLECTION', self.crowns[i], .5
         ob.matrix_world = Matrix.Translation((x, y, z - .05)) @ Matrix.Rotation(rng.uniform(0, math.tau), 4, 'Z') @ Matrix.Scale(s * rng.uniform(.88, 1.12), 4)

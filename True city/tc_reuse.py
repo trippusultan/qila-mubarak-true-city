@@ -111,6 +111,31 @@ def smaller_domes(b, ob):
         b.put('Moti Masjid | drum of a dome', *at, col='Moti Masjid', part='11', sure='D')
 
 
+def loose_stems(me):
+    """Two thin stems without leaf or flower lie half sunk in each upper panel of the old piers. Returns how many faces went."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seen, gone = set(), []
+    for v in bm.verts:
+        if v in seen:
+            continue
+        part, todo = {v}, [v]
+        while todo:
+            for e in todo.pop().link_edges:
+                for w in e.verts:
+                    if w not in part:
+                        part.add(w)
+                        todo.append(w)
+        seen |= part
+        z = [w.co.z for w in part]
+        if len(part) in (10, 64) and min(z) > 1.9 and max(z) - min(z) < .25:
+            gone += {f for w in part for f in w.link_faces}
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bm.to_mesh(me)
+    bm.free()
+    return len(gone)
+
+
 def flush_with_wall(ob, floor):
     """The old plinths reached up to 1.1 m over the river wall. Below the floor nothing may stand out from the wall."""
     w, co = ob.matrix_world, coordinates(ob.data)
@@ -127,6 +152,7 @@ def flush_with_wall(ob, floor):
 def build(b):
     objects = load()
     placed = {k: 0 for k in MOVES}
+    print('loose stems:', {me.name: loose_stems(me) for me in {ob.data for ob in objects if ob.type == 'MESH'} if me.name.endswith('| shaft') or me.name.startswith('Khas • marble')})
     for ob in objects:
         lo, hi = box(ob)
         for key, ((x0, x1, y0, y1), move, col, part, sure) in MOVES.items():

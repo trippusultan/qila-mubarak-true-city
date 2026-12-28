@@ -120,7 +120,8 @@ def court_walls(b, mats):
 
     def crest(f, half):
         """Cornice and coping along the top, a string course at the upper floor."""
-        extrude(f, [(0, 10.72), (-.05, 10.74), (-.09, 10.80), (-.16, 10.86), (-.16, 10.93), (-.05, 10.97), (-.02, 11.0), (-.02, 11.52), (-.07, 11.55), (-.07, 11.70), (-.03, TOP), (.42, TOP), (.42, 10.9)], -half, half, LIME)
+        s = np.array([(0, 10.72), (-.05, 10.74), (-.09, 10.80), (-.16, 10.86), (-.16, 10.93), (-.05, 10.97), (-.02, 11.0), (-.02, 11.52), (-.07, 11.55), (-.07, 11.70), (-.03, TOP), (.42, TOP), (.42, 10.9)])
+        f.sheet(np.stack([np.column_stack([e * (half + s[:, 0] * math.tan(math.pi / 8)), s]) for e in (-1, 1)]), LIME)       # mitred at the corners
 
     def band(f, x0, x1, y=0., z=4.2):
         extrude(f, [(y + q, z + h) for q, h in ((0, -.24), (-.05, -.22), (-.07, -.16), (-.15, -.13), (-.15, -.03), (-.13, 0), (0, 0))], x0, x1, LIME)
@@ -131,7 +132,7 @@ def court_walls(b, mats):
         c = (0., 6.8)
         a = rays(c, frame, mouth(), n=160)
         skin(f, c, a, [(frame, 0, 0), (mouth(.10), 0, FRESCO), (mouth(.085), -.018, LINE), (mouth(.02), -.018, LINE), (mouth(), 0, LIME), (mouth(), .5, LIME)], uv, 0.)
-        crest(f, WALL + .05)
+        crest(f, WALL + .005)
         return f.mesh('Court wall to the street', 32)
 
     def great_arch():
@@ -155,7 +156,7 @@ def court_walls(b, mats):
             skin(f, (s * 2.75, 2.2), a, [(o, deep - .01, 0), (n(.09), deep - .02, LINE), (n(.02), deep - .02, LINE), (n(0), deep - .02, LIME), (n(0), deep + .22, LIME)], uv, 0.)
             cap(f, n(0), (s * 2.75, 2.2), a, deep + .22, FRESCO, lambda g: np.stack([np.abs(g[..., 0]), g[..., 2]], -1))
         band(f, -4.05, 4.05, deep)
-        crest(f, half + .05)
+        crest(f, half + .005)
         return f.mesh('Court wall with the great arch', 32)
 
     def corner():
@@ -170,7 +171,7 @@ def court_walls(b, mats):
             cap(f, opening(0), c, a, deep, LIME)
         band(f, -half, half)
         extrude(f, [(0, .82), (-.05, .85), (-.06, .97), (-.03, 1.05), (0, 1.05)], -half, half, LIME)
-        crest(f, half + .05)
+        crest(f, half + .005)
         return f.mesh('Court wall, slanting', 32)
     s, g, c = street(), great_arch(), corner()
     turn = math.atan2(7.75 - WALL, 7.55 - 4.55)
@@ -262,6 +263,8 @@ def shell(b):
         for x0, x1 in ((X0, NEW[0] - PITCH / 2), (NEW[-1] + PITCH / 2, GATE)):
             m, d = (x0 + x1) / 2, x1 - x0
             for s in (-1, 1):
+                k.box(k.iv, m, s * (WALL - .09), 0, d, .22, 4.86)     # level with the front of the shops
+                k.box(k.iv, m, s * 3.775, 3.92, d, .40, .30)                # and the moulding under the balcony goes on
                 k.box(k.iv, m, s * (WALL + 12.8) / 2, -1.1, d, 12.8 - WALL, 6.4)
                 k.box(k.iv, m, s * (WALL + 8.45) / 2, 5.3, d, 8.45 - WALL, 5.95)
             pts = mouth(.13)
@@ -274,7 +277,7 @@ def shell(b):
         for sx in (-1, 1):                                          # behind the slanting and the great walls
             for sy in (-1, 1):
                 q = lambda pts: [(MID + sx * x, sy * y) for x, y in pts]
-                for pts, z0, z1 in ((q([(4.62, 10.9), (4.62, 9.9), (7.55, WALL + 1.9), (7.55, 12.8), (2.6, 12.8), (2.6, 11.6), (1.3, 11.6), (1.3, 10.9)]), -1.1, 5.2),     # the inner corner first: the top is a fan
+                for pts, z0, z1 in ((q([(4.62, 10.9), (4.62, 9.9), (7.55, WALL + 1.9), (7.55, 12.8), (2.6, 12.8), (2.6, 11.6), (1.25, 11.6), (1.25, 10.9)]), -1.1, 5.2),     # the inner corner first: the top is a fan
                                     (q([(7.55, WALL + 1.9), (7.55, 10.9), (4.62, 10.9), (4.62, 9.9)]), 5.2, TOP),
                                     (q([(4.08, 7.75), (4.62, 7.75), (4.62, 10.9), (4.08, 10.9)]), 0, 10.7)):
                     n = len(pts)
@@ -286,6 +289,10 @@ def shell(b):
                         k.face(k.iv, (*pts[0], z1), (*pts[i - 1], z1), (*pts[i], z1))
         for sx in (-1, 1):                                          # roof of the corners, up to the slanting walls
             for sy in (-1, 1):
+                k.face(k.iv, *[(MID + sx * 7.55, sy * y, z) for y, z in ((WALL, 11.12), (WALL + 1.9, 11.12), (WALL + 1.9, TOP - .02), (WALL, TOP - .02))])
+                x = MID + sx * 6.09                                 # the lane wall goes on to the side entrance
+                for y, z, wide, high, m in ((12.71, 5.1, .28, .55, k.iv), (12.71, 5.65, .36, .08, k.iv), (12.83, 4.72, .20, .10, k.iv), (12.75, -1.15, .30, .95, k.b), (12.77, -.22, .40, .10, k.b)):
+                    k.box(m, x, sy * y, z, 2.92, wide, high)
                 k.face(k.iv, *[(MID + sx * x, sy * y, TOP - .02) for x, y in ((4.5, 7.8), (7.5, WALL + .05), (7.55, 10.9), (4.5, 10.9))])
         for s in (-1, 1):
             k.box(k.iv, MID, s * 9.4, 9.45, 9.3, 3.2, TOP - .02 - 9.45)       # over the porch
@@ -297,6 +304,7 @@ def shell(b):
                 k.lat(k.b, MID + e * 4.62, s * 12.86, -1.1, [(.20, 0), (.20, .9), (.13, 1.0), (.12, TOP + 1.1), (.19, TOP + 1.2), (.19, TOP + 1.3), (.10, TOP + 1.4), (0, TOP + 1.45)], 8)
             k.arch(k.iv, MID, s * 11.85, 0, 2.6, 2.6, 1.2, 4.9, .42, 9, k.c, False, True)
             k.box(k.iv, MID, s * 11.85, 4.85, 2.7, .42, .55)
+            k.box(k.iv, MID, s * 11.27, 4.05, 2.6, .78, .8)            # ceiling between the two doors
             k.arch(k.iv, MID, s * 11.85, 5.4, 1.7, 1.2, .8, TOP - 5.9, .42, 7, k.c, False, True)
             for e in (-1, 1):
                 k.box(k.iv, MID + e * 1.10, s * 11.85, 5.4, .52, .42, TOP - 5.9)
@@ -405,9 +413,9 @@ def portal(b):
             k.batt(k.b, x1 - .2, (i - 4) * 1.03, 10.0, 1.15, .9, .3, True)
         slab(k.iv, x0, x1 - 1.0, -4.8, 4.8, 8.6, 9.05)              # roof
         # The passage behind: a pointed barrel in white plaster, guard benches along both sides.
-        pts = k.path(4.45, 1.75)
+        pts = k.path(4.45, 1.75)                                    # it rises towards the square, clear of the cusps of the arch
         for (y, z), (Y, Z) in zip(pts, pts[1:]):
-            k.face(k.iv, (x0, y, z + 3.1), (inner, y, z + 3.1), (inner, Y, Z + 3.1), (x0, Y, Z + 3.1))
+            k.face(k.iv, (x0, y, z + 3.1), (inner, y, z * 1.25 + 3.1), (inner, Y, Z * 1.25 + 3.1), (x0, Y, Z + 3.1))
         for s in (-1, 1):
             slab(k.iv, x0, inner, *sorted((s * 2.20, s * 2.24)), 0, 3.1)
             slab(k.b, x0 + .4, inner - .5, *sorted((s * 1.72, s * 2.25)), 0, .45)

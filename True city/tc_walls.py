@@ -155,11 +155,20 @@ ARM = [(570, 330), (515, 354), (470, 388), (416.4, 426.5), (219.9, 548.6), near,
 ARM[5:7] = [tuple((a + b) / 2 for a, b in zip(near, far))]          # the side channel passes under the middle of the bridge
 TOWN_S = [(481.3, -360), (478, -376), (471, -394), (466, -430), (470, -520), (485, -640), (505, -900)]
 TOWN_N = [offset(SCARP, DITCH)[-1], (132, 608), (122, 644), (100, 690), (20, 722), (-120, 770), (-300, 890), (-480, 1060), (-515, 1100)]
-BEND = [(-515, 1100), (-640, 1250), (-900, 1560), (-1200, 1900), (-1500, 3000)]      # on beyond the detailed ground: the river comes from the north-west,
+
+
+def rounded(line):
+    """The same line with its corners cut twice."""
+    for _cut in range(2):
+        line = [line[0], *((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(line, line[1:]) for t in (.25, .75)), line[-1]]
+    return line
+
+
+BEND = [(-515, 1100), (-640, 1250), *rounded([(-900, 1560), (-1200, 1900), (-1560, 3000), (-2250, 4000), (-3050, 5000), (-3850, 6000), (-5045, 7453)])]      # on beyond the detailed ground: the river comes from the north-west,
                                                                     # along the city wall between the Water Bastion and the Nigambodh Gate
 SALIM = [tuple(p) for p in C.SALIMGARH[:-1]][::-1]                  # clockwise, as the fort
 SHORE = [(-900, 600), (-400, 556), (-200, 545), (0, 538), (200, 530), (300, 518), (380, 530), (460, 536), (620, 512), (730, 486), (745, 470), (770, -40), (890, -215), (1060, -395), (1100, -430),
-         (1250, -555), (1560, -810), (1900, -1110), (3000, -1400)]
+         (1250, -555), *rounded([(1560, -810), (1900, -1110), (3000, -1400), (4000, -2090), (5000, -2890), (6000, -3690), (7453, -4885), (9000, -6100)])]
 
 
 def shore(y): return between(y, SHORE) + 4.5 * math.sin(y * .021) + 2.2 * math.sin(y * .067 + 1)
@@ -176,7 +185,7 @@ def bank(x, y):
     if wet <= 0:
         return RIVER + max(-2.2, .09 * wet)
     wall = min(away(p, [*W[6:13], (484.6, -331), *OUTWORK[1:]]), away(p, SALIM + SALIM[:1]))
-    town = min(away(p, [*TOWN_S[2:], (505, -3000)]), away(p, [*TOWN_N, *BEND[1:]]))                # from the outwork to the third point there is a quay wall instead
+    town = min(away(p, [*TOWN_S[2:], (505, -9000)]), away(p, [*TOWN_N, *BEND[1:]]))                # from the outwork to the third point there is a quay wall instead
     beach = FOOT - 2.2 * ease(wall / (wall + wet)) ** 1.25
     t = town / (town + wet)
     slope = -7.6 * ease(t / .5) - 2. * ease((t - .4) / .6)
@@ -910,7 +919,6 @@ def river_wall(b):
             for y in (-.07, .07):
                 k.frame(k.w, x * 4 * G / 3, y, .18, .98, .64, .06, .05)
         k.box(k.w, 2 * G, 0, 0, .2, .3, 1.02)
-        k.lat(k.w, 2 * G, 0, 1.02, [(.12, 0), (.13, .05), (.05, .08), (.095, .16), (.05, .24), (0, .3)], 8)
     with b.unit('Wall red balustrade') as k:
         rail(k, k.b, 4 * G, 0, .95, 0, 12)
         k.box(k.b, 0, 0, 0, 4 * G, .24, .1)
@@ -941,6 +949,10 @@ def river_wall(b):
         for q in range(n):
             y = a + (q + .5) * (c - a) / n
             b.add(me, Matrix.Translation((484.4, y, TERRACE)) @ Matrix.Rotation(math.pi / 2, 4, 'Z') @ Matrix.Diagonal(((c - a) / n / w, 1, 1, 1)), 'Walls/River wall' if sure == 'B' else 'Supposition/River parapet', 'River wall', sure)
+    with b.unit('Wall purdah end') as k:                            # joins the screen to the corner of the Rang Mahal
+        for z, w, d, h in ((0, 1.42, .62, .4), (.4, 1.3, .5, 3.5), (3.9, 1.42, .62, .14)):
+            k.box(k.b, 0, 0, z, w, d, h)
+    b.put('Wall purdah end', 483.85, 23.32, TERRACE, col='Walls/River wall', part='River wall', sure='B')
     with b.unit('Wall foot of the Musamman Burj') as k:
         musamman_foot(k)
     b.put('Wall foot of the Musamman Burj', MUSAMMAN[0], MUSAMMAN[1], col='Walls/River wall', part='8', sure='A')
@@ -984,7 +996,9 @@ def gate_block(k, sill, w, spring, rise, title):
             flower(k, k.c, s * (w / 2 + .75), yf, spring + rise + .1, .34)
             k.box(b, s * (X - .3), yf - .06, max(sill, -8.9), .6, .2, top - max(sill, -8.9))
         k.box(b, 0, yf - .05, split - .1, 2 * X, .22, .16)
-        k.frame(b, 0, yf - .02, sill + .3, w + 3.4, split - sill - .7, .16, .12)
+        for s in (-1, 1):                                           # frame round the doorway, open at the foot
+            k.box(b, s * (w / 2 + 1.62), yf - .02, sill, .16, .12, split - sill - .4)
+        k.box(b, 0, yf - .02, split - .56, w + 3.08, .12, .16)
         rows = [(split, 14.2)] if 14.2 - split < 11 else [(split, split + (14.2 - split) * .62), (split + (14.2 - split) * .62, 14.2)]
         for lo, hi in rows:                                         # the storeys above the passage
             tall = hi - lo
@@ -1321,9 +1335,20 @@ def river(b):
             k.lat(k.b, 5.2, s * 5.2, -13, [(1.1, 0), (1.0, 13.0), (1.15, 13.1), (1.15, 13.35), (.6, 13.5), (.35, 13.7), (.5, 13.95), (0, 14.5)], 8)
     x = shore(MUSAMMAN[1]) - 2.5
     b.put('Wall landing steps', x, MUSAMMAN[1], RIVER + .55, col='Supposition/River landing', part='River', sure='D')
+    with b.unit('Wall river skiff') as k:                           # the old skiff with a stem at both ends and an awning that rests on its poles
+        for old, new in zip(k.units['River skiff'], (k.F, k.A, k.UVs)):
+            new.extend(old)
+        arc = lambda x, a: (x, 1.12 * math.cos(a), 1.65 + .53 * math.sin(a))
+        for s in (-1, 1):
+            k.box(k.wood, s * 5.62, 0, .02, .16, .19, 1.14)
+        for x in (-1.97, .48):
+            for s in (-1, 1):
+                k.rod(k.wood, (x, s * .843, 1.70), (x, s * .82, 2.03), .038)
+            for i in range(12):
+                k.rod(k.wood, arc(x, i * math.pi / 12), arc(x, (i + 1) * math.pi / 12), .025, n=5)
     rng = random.Random(1670)
     for (dx, y, r) in ((9, 58, 1.35), (13, 40, 1.8), (30, 20, 1.2), (16, -96, 1.75), (24, -118, 1.4), (12, 196, 1.5), (60, 120, .7), (11, -342, 1.5), (18, -330, 1.9), (150, -60, 1.1), (210, 170, 1.9)):
-        b.put('River skiff', shore(y) + dx, y, RIVER, r, col='Supposition/Boats', part='River', sure='D')
+        b.put('Wall river skiff', shore(y) + dx, y, RIVER, r, col='Supposition/Boats', part='River', sure='D')
     for i in range(16):                                             # some trees below the ends of the river wall, as on the Jaipur plan
         y = (-300 + 11 * i) if i < 9 else (150 + 14 * (i - 9))
         x = 503 + rng.uniform(-4, 7)

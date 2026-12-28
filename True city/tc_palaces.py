@@ -882,6 +882,7 @@ def khas_outside(b, o):
     sweep(st, ring, [(.012, h + .095), (.012, h + .36)], VINE)
     sweep(st, ring, [(.012, h + .36), (.035, h + .365), (.035, h + .385), (.02, h + .39)], LIME)
     sweep(st, ring, [(.02, h + .39), (.10, h + .47), (.12, h + .50), (.0, h + .53)])
+    sweep(st, ring, [(-.015, h + .40), (-.015, KF + ROOF + .02)])     # closes the tower between its cornice and its eave
     z = KF + ROOF - .12
     sweep(st, ring, [(a, z + e) for a, e in CHAJJA[:4]])
     sweep(st, ring, [(a, z + e) for a, e in CHAJJA[3:5]], VINE)     # colour is left under the south eaves
@@ -1111,7 +1112,7 @@ def scales_of_justice(b):
     y, z, w = S1 - .28, KF, 2 * SW
     lunette(b)
     for r, d in ((0, 0), (pi, 0)):
-        b.put('Palace scales of justice', SX, y, z + 2.95, r, 1, KHAS, '8', 'A')
+        b.add(b.mesh('Palace scales of justice'), Matrix.Translation((SX, y, z + 2.95)) @ Matrix.Rotation(r, 4, 'Z') @ Matrix.Diagonal((1, 1, .92, 1)), KHAS, '8', 'A')      # a little flatter, to end below the vault
     b.meshes['Palace scroll screen'] = scroll_jali('Palace scroll screen', .96, 1.92, 11, 8)
     st = stone()
     n, sp = 5, w / 5
@@ -1682,6 +1683,7 @@ def marble_balustrade(b):
     a = arch_of(.95, .24, 0, .50, (-1.24, .50, 1.24, .80), .30)
     first = len(st.v)                                               # a lobed field: the arch and its mirror image
     arch_side(st, a, -.092, -1, W, LIME, None, .30)
+    st.v[first:] = [(x, y, .5 + .82 * (z - .5)) for x, y, z in st.v[first:]]      # clear of the coping
     top = st.v[first:]
     nf = len(st.f)
     n0 = len(st.v)
